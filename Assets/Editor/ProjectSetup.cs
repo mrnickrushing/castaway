@@ -205,6 +205,31 @@ namespace LastTide.EditorTools
             }
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(Path_);
             if (icon != null) PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            if (icon != null) AndroidIcons(icon);
+        }
+
+        /// <summary>Android 8+ launchers mask "adaptive" icons into their own shape (a plain icon is shrunk onto a white
+        /// disc): the ship art is the background layer (the centre two thirds show, still the black-sailed ship), over it
+        /// the transparent Assets/Art/AppIconForeground.png. Round (Android 7.1) and legacy icons use the art as it is.
+        /// Kinds are found by name so the Editor assembly needs no reference to the Android module.</summary>
+        static void AndroidIcons(Texture2D art)
+        {
+            var target = NamedBuildTarget.Android;
+            var fg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/AppIconForeground.png");
+            foreach (var kind in PlayerSettings.GetSupportedIconKinds(target))
+            {
+                string name = kind.ToString(); // e.g. "Adaptive (API 26)", "Round (API 25)", "Legacy"
+                bool adaptive = name.Contains("Adaptive");
+                if (!adaptive && !name.Contains("Round") && !name.Contains("Legacy")) continue;
+                var icons = PlayerSettings.GetPlatformIcons(target, kind);
+                foreach (var ic in icons)
+                {
+                    ic.SetTexture(art, 0);
+                    if (adaptive && fg != null) ic.SetTexture(fg, 1);
+                }
+                PlayerSettings.SetPlatformIcons(target, kind, icons);
+                Debug.Log("[LastTide] Android icons: " + name + " x" + icons.Length);
+            }
         }
     }
 }

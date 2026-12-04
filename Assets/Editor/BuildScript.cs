@@ -10,7 +10,7 @@ namespace LastTide.EditorTools
     /// Command-line build entry points (used by Codemagic):
     ///   Unity -batchmode -quit -projectPath . -executeMethod LastTide.EditorTools.BuildScript.BuildIos
     /// Produces an Xcode project in ./ios which is then signed and archived on the Mac build machine.
-    /// BuildAndroid writes the signed Google Play App Bundle android/lasttide.aab (Tools/android-build.sh).
+    /// BuildAndroid writes the signed Google Play App Bundle android/lasttide.aab (Tools/android-build.sh, batch mode).
     /// You can also run it from the editor menu on Windows (needs the iOS Build Support module).
     /// </summary>
     public static class BuildScript
@@ -57,24 +57,13 @@ namespace LastTide.EditorTools
         }
 
         /// <summary>
-        /// Google Play: a signed App Bundle in android/lasttide.aab (Tools/android-build.sh). The upload key never
-        /// lives in the repo: it comes from a properties file outside it (keystore=, alias=, password=; the script
-        /// passes ~/.android-keys/lasttide-upload.properties) or from the environment (ANDROID_KEYSTORE,
-        /// ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS). Play re-signs with the app signing key it keeps (Play App
-        /// Signing). The version code must grow with every upload (ANDROID_VERSION_CODE or the argument).
+        /// Google Play: a signed App Bundle in android/lasttide.aab (Tools/android-build.sh runs it in batch mode, so the
+        /// dependency resolver AdMob runs before every Android build can't stall it on a dialog). The upload key never
+        /// lives in the repo: ANDROID_KEYSTORE (path), ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS come from the
+        /// environment (the script reads ~/.android-keys/lasttide-upload.properties). Play re-signs with the app signing
+        /// key it keeps (Play App Signing). ANDROID_VERSION_CODE must grow with every upload. No overloads:
+        /// -executeMethod only takes a method without arguments, and refuses a name that has any other.
         /// </summary>
-        public static void BuildAndroid(string keyProperties, int versionCode)
-        {
-            var props = System.IO.File.ReadAllLines(keyProperties).Where(l => l.Contains("="))
-                .ToDictionary(l => l.Substring(0, l.IndexOf('=')).Trim(), l => l.Substring(l.IndexOf('=') + 1).Trim());
-            Environment.SetEnvironmentVariable("ANDROID_KEYSTORE", props["keystore"]);
-            Environment.SetEnvironmentVariable("ANDROID_KEYSTORE_PASSWORD", props["password"]);
-            Environment.SetEnvironmentVariable("ANDROID_KEY_ALIAS", props.ContainsKey("alias") ? props["alias"] : "upload");
-            Environment.SetEnvironmentVariable("ANDROID_VERSION_CODE", versionCode.ToString());
-            try { BuildAndroid(); }
-            finally { Environment.SetEnvironmentVariable("ANDROID_KEYSTORE_PASSWORD", null); }
-        }
-
         [MenuItem("LastTide/Build Android App Bundle")]
         public static void BuildAndroid()
         {
