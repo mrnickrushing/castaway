@@ -29,8 +29,9 @@ can never change once uploaded).
   `ProjectSettings/AndroidResolverDependencies.xml`.
 - Launcher icon: adaptive (Android 8+) with the ship art as background (the centre two thirds show) under the
   transparent `Assets/Art/AppIconForeground.png`; round and legacy icons are the art itself (`AppIcon.AndroidIcons`).
-- First build (2026-12-04, versionCode 197): 15 min, `lasttide.aab` 191 MB (arm64 only; Play's limit for the base
-  module's compressed download is 200 MB, so new big art needs Play Asset Delivery or slimming), signed by the
+- First build (2026-12-04, versionCode 197): 15 min, `lasttide.aab` 191 MB (arm64 only). Play allows 200 MB
+  for the base module, so the game data ships as an install-time asset pack (`splitApplicationBinary`: base 37 MB
+  compressed, `UnityDataAssetPack` 152 MB, downloaded with the app). Signed by the
   upload key (CN=Rushing Technologies). Manifest: min 24, target 36; permissions POST_NOTIFICATIONS, INTERNET,
   ACCESS_NETWORK_STATE, BILLING, WAKE_LOCK and FOREGROUND_SERVICE (both from AndroidX WorkManager in the AdMob SDK),
   the app's own DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION; no AD_ID or ACCESS_ADSERVICES_*.
