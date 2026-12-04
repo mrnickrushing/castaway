@@ -43,3 +43,4 @@ __pycache__/
 /Packages/packages-lock.json
 /art-src/
 /android/
+/.utmp/

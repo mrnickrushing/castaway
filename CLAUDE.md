@@ -218,7 +218,7 @@ setting only.
   App ID is in `Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset`; debug and TestFlight builds use Google's test
   unit (`Telemetry.TestBuild`), App Store builds `Ads.LiveUnit`. In the Editor an advert counts as watched at once.
 - Android / Google Play (`docs/ANDROID.md`): package `com.rushingtech.lasttide`, IL2CPP ARM64, API 24-36, Activity entry,
-  custom main manifest (`Plugins/Android`, POST_NOTIFICATIONS), signed bundle by `Tools/android-build.sh` (upload key in
+  custom main manifest (`Plugins/Android`, POST_NOTIFICATIONS), signed bundle by `Tools/android-build.sh` (Unity batch mode, from a second worktree; upload key in
   `~/.android-keys`, never in the repo or ProjectSettings). Android-only code is `#if UNITY_ANDROID && !UNITY_EDITOR`
   (AdMob unit, RevenueCat `goog_` key, notification channel + `icon_0`, the Play page for ratings); Settings hides
   Sign in with Apple and iCloud there and says Google Play (`Hud.OnAndroid`); the back button closes the top thing (`Hud.Back.cs`).

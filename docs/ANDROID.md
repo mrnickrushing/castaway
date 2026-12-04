@@ -10,15 +10,30 @@ can never change once uploaded).
   main manifest `Assets/Plugins/Android/AndroidManifest.xml` (Unity's Activity template + `POST_NOTIFICATIONS`; Last
   Tide has no deep-link scheme), and the notification small icon `Assets/Art/notification_small.png` registered as
   `icon_0` (drawn by `Tools/art/notification_icon.py`: a white palm on an island over a wave).
-- `Tools/android-build.sh` builds the signed App Bundle `android/lasttide.aab` (gitignored) in the running Editor
-  through `BuildScript.BuildAndroid(keyProperties, versionCode)`. Use a second worktree so the main Editor stays on iOS:
-  `git worktree add ../castaway-android && unity open ../castaway-android --until-ready && ../castaway-android/Tools/android-build.sh`.
+- `Tools/android-build.sh` builds the signed App Bundle `android/lasttide.aab` (gitignored) with Unity in **batch
+  mode** through `BuildScript.BuildAndroid()` (no arguments: `-executeMethod` needs that). Batch mode because the
+  dependency resolver AdMob runs before every Android build would otherwise stall an Editor on its "Android
+  Auto-Resolution" dialog (auto-resolution and its prompts are off in `ExternalDependencyManagerResolverSettings.asset`;
+  it still resolves on build). The script refuses while an Editor has the project open, so build from a second
+  worktree and keep the main checkout on iOS:
+  `git worktree add ../castaway-android feat/android`, copy `Library/` across to skip the full import
+  (`rsync -a --exclude '*.lock' --exclude EditorInstance.json ../castaway/Library/ ../castaway-android/Library/`),
+  then `../castaway-android/Tools/android-build.sh` (`UNITY_LOCK=<file>` waits for other batch Unity runs via `flock`).
+  The log is `android/build.log`.
 - Upload key: `~/.android-keys/lasttide-upload.properties` (`keystore=`, `alias=`, `password=`) and its `.jks`, outside
-  the repo. The build reads them, and clears the passwords and the key path from ProjectSettings afterwards. Play App
-  Signing re-signs with Google's app signing key. The version code is the commit count (`ANDROID_VERSION_CODE`
-  overrides); the version name is `ProjectSetup.AppVersion` (`APP_VERSION` overrides).
-- The first Android build runs the External Dependency Manager's Android resolver (AdMob, RevenueCat); it may write
-  files under `Assets/Plugins/Android/` (Gradle templates or AARs). Look at what it wrote before committing it.
+  the repo. The script passes them to Unity in environment variables; the build clears the passwords, key path and
+  alias from ProjectSettings afterwards. Play App Signing re-signs with Google's app signing key. The version code is
+  the commit count (`ANDROID_VERSION_CODE` overrides); the version name is `ProjectSetup.AppVersion` (`APP_VERSION`).
+- The resolver's output is committed: `Assets/Plugins/Android/mainTemplate.gradle`, `gradleTemplate.properties`,
+  `settingsTemplate.gradle` (play-services-ads, UMP, RevenueCat's purchases-hybrid-common, AndroidX) and
+  `ProjectSettings/AndroidResolverDependencies.xml`.
+- Launcher icon: adaptive (Android 8+) with the ship art as background (the centre two thirds show) under the
+  transparent `Assets/Art/AppIconForeground.png`; round and legacy icons are the art itself (`AppIcon.AndroidIcons`).
+- First build (2026-12-04, versionCode 197): 15 min, `lasttide.aab` 191 MB (arm64 only; Play's limit for the base
+  module's compressed download is 200 MB, so new big art needs Play Asset Delivery or slimming), signed by the
+  upload key (CN=Rushing Technologies). Manifest: min 24, target 36; permissions POST_NOTIFICATIONS, INTERNET,
+  ACCESS_NETWORK_STATE, BILLING, WAKE_LOCK and FOREGROUND_SERVICE (both from AndroidX WorkManager in the AdMob SDK),
+  the app's own DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION; no AD_ID or ACCESS_ADSERVICES_*.
 
 ## What differs from iPhone
 
