@@ -3,7 +3,7 @@
     "name": "Last Tide",
     "slug": "last-tide",
     "owner": "rushingtechnologies",
-    "version": "1.0",
+    "version": "1.0.2",
     "orientation": "landscape",
     "platforms": [
       "ios"
