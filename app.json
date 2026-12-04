@@ -19,7 +19,8 @@
         "com.apple.developer.applesignin": [
           "Default"
         ],
-        "com.apple.developer.ubiquity-kvstore-identifier": "$(TeamIdentifierPrefix)com.rushingtech.lasttide"
+        "com.apple.developer.ubiquity-kvstore-identifier": "$(TeamIdentifierPrefix)com.rushingtech.lasttide",
+        "com.apple.developer.icloud-container-identifiers": []
       }
     },
     "extra": {
