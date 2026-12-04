@@ -25,7 +25,7 @@ namespace LastTide.Game
 
     /// <summary>
     /// Picks the store implementation:
-    ///  • RevenueCat (App Store) on device when the RevenueCat Unity SDK is installed (which defines
+    ///  • RevenueCat (App Store, Google Play) on device when the RevenueCat Unity SDK is installed (which defines
     ///    LASTTIDE_REVENUECAT) and RevenueCatStore.ApiKey is set (see docs/STORE.md).
     ///  • TestStore otherwise: instant fake purchases in the editor and development builds only.
     ///    In a release build without RevenueCat, purchases are disabled, never free.
@@ -40,7 +40,7 @@ namespace LastTide.Game
                 if (_store != null) return _store;
 #if LASTTIDE_REVENUECAT
                 // The RevenueCat package is installed (LastTide.Game.asmdef versionDefines); it's used once the
-                // project's Apple SDK key is filled in, and on device only (the Editor has no StoreKit).
+                // project's SDK key for the platform is filled in, and on device only (the Editor has no store).
                 _store = RevenueCatStore.Configured && !Application.isEditor ? RevenueCatStore.Create() : (IStore)new TestStore();
 #else
                 _store = new TestStore();
@@ -125,15 +125,22 @@ namespace LastTide.Game
 
 #if LASTTIDE_REVENUECAT
     /// <summary>
-    /// App Store purchases via RevenueCat. Requires the RevenueCat Unity SDK (Purchases) and your
-    /// Apple public SDK key in <see cref="ApiKey"/>. Product ids must match Catalog.Products and
-    /// App Store Connect. Compiled only when LASTTIDE_REVENUECAT is defined.
+    /// App Store and Google Play purchases via RevenueCat. Requires the RevenueCat Unity SDK (Purchases) and the
+    /// project's public SDK keys (<see cref="AppleKey"/>, <see cref="GoogleKey"/>). Product ids must match
+    /// Catalog.Products, App Store Connect and Play Console (docs/ANDROID.md). Compiled only when LASTTIDE_REVENUECAT
+    /// is defined.
     /// </summary>
     public sealed class RevenueCatStore : IStore
     {
-        /// <summary>RevenueCat → Project → API keys → Apple App Store public key (appl_...).</summary>
-        public const string ApiKey = "appl_yPmoGUAkFUXhRODLFAHphhfckYc"; // public by design (ships in the app)
-        public static bool Configured { get { return ApiKey.StartsWith("appl_") && !ApiKey.Contains("REPLACE"); } }
+        /// <summary>RevenueCat → Project → API keys: the App Store (appl_...) and Play Store (goog_...) public keys.
+        /// Public by design (they ship in the app).</summary>
+        public const string AppleKey = "appl_yPmoGUAkFUXhRODLFAHphhfckYc", GoogleKey = "goog_AOOeCDobDdAhqWkLFcHXTfeSIop";
+#if UNITY_ANDROID
+        public const string ApiKey = GoogleKey;
+#else
+        public const string ApiKey = AppleKey;
+#endif
+        public static bool Configured { get { return (ApiKey.StartsWith("appl_") || ApiKey.StartsWith("goog_")) && !ApiKey.Contains("REPLACE"); } }
 
         Purchases _purchases;
         bool _booted; // Purchases configures itself in its Start(); calls before that hit an unset native wrapper
@@ -179,7 +186,8 @@ namespace LastTide.Game
             UnityEngine.Object.DontDestroyOnLoad(go);
             go.SetActive(false);
             s._purchases = go.AddComponent<Purchases>();
-            s._purchases.revenueCatAPIKeyApple = ApiKey;
+            s._purchases.revenueCatAPIKeyApple = AppleKey;
+            s._purchases.revenueCatAPIKeyGoogle = GoogleKey; // the SDK picks the key for the platform it runs on
             s._purchases.useRuntimeSetup = false;
             s._purchases.productIdentifiers = Catalog.Products.Select(p => p.Id).ToArray();
             s._purchases.listener = go.AddComponent<Listener>();

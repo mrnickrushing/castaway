@@ -10,11 +10,12 @@ namespace LastTide.EditorTools
     /// Command-line build entry points (used by Codemagic):
     ///   Unity -batchmode -quit -projectPath . -executeMethod LastTide.EditorTools.BuildScript.BuildIos
     /// Produces an Xcode project in ./ios which is then signed and archived on the Mac build machine.
+    /// BuildAndroid writes the signed Google Play App Bundle android/lasttide.aab (Tools/android-build.sh, batch mode).
     /// You can also run it from the editor menu on Windows (needs the iOS Build Support module).
     /// </summary>
     public static class BuildScript
     {
-        public const string IosOutput = "ios";
+        public const string IosOutput = "ios", AndroidOutput = "android/lasttide.aab";
 
         [MenuItem("LastTide/Build iOS Xcode Project")]
         public static void BuildIos()
@@ -52,6 +53,74 @@ namespace LastTide.EditorTools
             // report Succeeded, so errors count as a failure too.
             bool ok = report.summary.result == BuildResult.Succeeded && report.summary.totalErrors == 0;
             if (!ok) Debug.LogError("[LastTide] iOS build failed");
+            if (Application.isBatchMode && !ok) EditorApplication.Exit(1);
+        }
+
+        /// <summary>
+        /// Google Play: a signed App Bundle in android/lasttide.aab (Tools/android-build.sh runs it in batch mode, so the
+        /// dependency resolver AdMob runs before every Android build can't stall it on a dialog). The upload key never
+        /// lives in the repo: ANDROID_KEYSTORE (path), ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS come from the
+        /// environment (the script reads ~/.android-keys/lasttide-upload.properties). Play re-signs with the app signing
+        /// key it keeps (Play App Signing). ANDROID_VERSION_CODE must grow with every upload. No overloads:
+        /// -executeMethod only takes a method without arguments, and refuses a name that has any other.
+        /// </summary>
+        [MenuItem("LastTide/Build Android App Bundle")]
+        public static void BuildAndroid()
+        {
+            ProjectSetup.EnsureScene();
+            ProjectSetup.ApplyPlayerSettings();
+            Time.timeScale = 1f; // the play bot changes it; a build ships at real time
+#if LASTTIDE_URP
+            UrpSetup.Run();
+#endif
+            AppIcon.Generate();
+            ProjectSetup.IncludeShaders();
+
+            var code = Environment.GetEnvironmentVariable("ANDROID_VERSION_CODE");
+            int vc;
+            if (!string.IsNullOrEmpty(code) && int.TryParse(code, out vc)) PlayerSettings.Android.bundleVersionCode = vc;
+            var version = Environment.GetEnvironmentVariable("APP_VERSION");
+            if (!string.IsNullOrEmpty(version)) PlayerSettings.bundleVersion = version;
+
+            var keystore = Environment.GetEnvironmentVariable("ANDROID_KEYSTORE");
+            var pass = Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_PASSWORD");
+            bool signed = !string.IsNullOrEmpty(keystore) && System.IO.File.Exists(keystore) && !string.IsNullOrEmpty(pass);
+            PlayerSettings.Android.useCustomKeystore = signed;
+            if (signed)
+            {
+                PlayerSettings.Android.keystoreName = keystore;
+                PlayerSettings.Android.keystorePass = pass;
+                PlayerSettings.Android.keyaliasName = Environment.GetEnvironmentVariable("ANDROID_KEY_ALIAS") ?? "upload";
+                PlayerSettings.Android.keyaliasPass = pass;
+            }
+            else Debug.LogWarning("[LastTide] Android build is signed with the debug key: Google Play will refuse it");
+
+            EditorUserBuildSettings.buildAppBundle = true;
+#pragma warning disable 618 // deprecated for UnityEditor.Android.UserBuildSettings.DebugSymbols, which needs the Android module's assembly
+            EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Public; // symbols.zip for Play's crash reports
+#pragma warning restore 618
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(AndroidOutput));
+            var options = new BuildPlayerOptions
+            {
+                scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
+                locationPathName = AndroidOutput,
+                target = BuildTarget.Android,
+                targetGroup = BuildTargetGroup.Android,
+                options = BuildOptions.None,
+            };
+            BuildReport report;
+            try { report = BuildPipeline.BuildPlayer(options); }
+            finally
+            {
+                // The passwords and the key's path stay out of ProjectSettings.asset (Unity keeps the last ones it was given).
+                PlayerSettings.Android.keystorePass = PlayerSettings.Android.keyaliasPass = "";
+                PlayerSettings.Android.keystoreName = PlayerSettings.Android.keyaliasName = "";
+                PlayerSettings.Android.useCustomKeystore = false;
+                AssetDatabase.SaveAssets();
+            }
+            Debug.Log("[LastTide] Android build " + report.summary.result + " in " + report.summary.totalTime + ", " + report.summary.totalErrors + " errors, versionCode " + PlayerSettings.Android.bundleVersionCode);
+            bool ok = report.summary.result == BuildResult.Succeeded && report.summary.totalErrors == 0;
+            if (!ok) Debug.LogError("[LastTide] Android build failed");
             if (Application.isBatchMode && !ok) EditorApplication.Exit(1);
         }
     }
