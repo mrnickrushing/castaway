@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace LastTide.Game
 {
-    /// <summary>Starts the Apple services once the island is up and drives them through the app's lifecycle:
-    /// Sign in with Apple, the iCloud save and reminder notifications.</summary>
+    /// <summary>Starts the platform services once the island is up and drives them through the app's lifecycle:
+    /// Sign in with Apple and the iCloud save (iPhone and iPad), reminder notifications (iPhone, iPad and Android).</summary>
     public sealed class PlatformServices : MonoBehaviour
     {
         void Start()

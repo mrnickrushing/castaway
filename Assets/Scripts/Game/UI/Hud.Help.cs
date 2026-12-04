@@ -147,21 +147,26 @@ namespace LastTide.Game
                     s.ChoosePet(pets[(i + 1) % pets.Count].Id);
                     RefreshHelp();
                 });
-            // Sign in with Apple: purchases follow the Apple ID to any device.
-            if (AppleAccount.SignedIn) Setting(ref y, "Signed in with Apple: purchases follow your Apple ID", "SIGN OUT", () => { AppleAccount.SignOut(); RefreshHelp(); });
-            else AppleSignIn(Setting(ref y, "Keep your purchases with your Apple ID", "Sign in with Apple", () =>
-                AppleAccount.SignIn((ok, msg) => { if (!string.IsNullOrEmpty(msg)) Toast(msg); RefreshHelp(); })));
-            Setting(ref y, CloudLine(), "SAVE NOW", () =>
+            // Sign in with Apple and the iCloud save are Apple's: Android has neither row (purchases stay with the
+            // Google account that made them, and RESTORE brings them back).
+            if (!OnAndroid)
             {
-                if (!CloudSave.Available) { Toast("Sign in to iCloud in your iPhone's Settings to back up your island"); return; }
-                GameRoot.Instance.Save(); CloudSave.Push(s.State, true); Toast("Saved to iCloud"); RefreshHelp();
-            });
+                // Sign in with Apple: purchases follow the Apple ID to any device.
+                if (AppleAccount.SignedIn) Setting(ref y, "Signed in with Apple: purchases follow your Apple ID", "SIGN OUT", () => { AppleAccount.SignOut(); RefreshHelp(); });
+                else AppleSignIn(Setting(ref y, "Keep your purchases with your Apple ID", "Sign in with Apple", () =>
+                    AppleAccount.SignIn((ok, msg) => { if (!string.IsNullOrEmpty(msg)) Toast(msg); RefreshHelp(); })));
+                Setting(ref y, CloudLine(), "SAVE NOW", () =>
+                {
+                    if (!CloudSave.Available) { Toast("Sign in to iCloud in your iPhone's Settings to back up your island"); return; }
+                    GameRoot.Instance.Save(); CloudSave.Push(s.State, true); Toast("Saved to iCloud"); RefreshHelp();
+                });
+            }
             Setting(ref y, "Reminders (raft landed, energy full)", s.State.noReminders ? "OFF" : "ON", () => { s.State.noReminders = !s.State.noReminders; if (!s.State.noReminders) Reminders.AskOnce(); RefreshHelp(); });
-            Setting(ref y, "Restore purchases", "RESTORE", RestorePurchases);
+            Setting(ref y, OnAndroid ? "Restore purchases (from your Google Play account)" : "Restore purchases", "RESTORE", RestorePurchases);
             Setting(ref y, "Shop", "OPEN", () => { _helpOpen = false; OpenShop(); });
-            Setting(ref y, "Enjoying Last Tide? Rate it on the App Store", "RATE", OpenStoreReview);
+            Setting(ref y, "Enjoying Last Tide? Rate it on " + (OnAndroid ? "Google Play" : "the App Store"), "RATE", OpenStoreReview);
             Setting(ref y, "Privacy policy and support", "OPEN", () => Application.OpenURL(Site));
-            Setting(ref y, "Start a new game (erases this one)", "START OVER", () => Confirm("Start over?", "Your island, camp and backpack will be gone for good. Purchases stay with your Apple account and can be restored.", "START OVER", () =>
+            Setting(ref y, "Start a new game (erases this one)", "START OVER", () => Confirm("Start over?", "Your island, camp and backpack will be gone for good. Purchases stay with your " + (OnAndroid ? "Google Play" : "Apple") + " account and can be restored.", "START OVER", () =>
             {
                 SaveSystem.Delete();
                 CloudSave.StartOver();
@@ -188,6 +193,9 @@ namespace LastTide.Game
             credits.rectTransform.sizeDelta = new Vector2(_helpBody.sizeDelta.x, h);
             UIKit.ScrollHeight(_helpIn, y + 30 + h + 20);
         }
+
+        /// <summary>Running on Android: Settings leaves out Apple's services and names Google Play instead.</summary>
+        static bool OnAndroid { get { return Application.platform == RuntimePlatform.Android; } }
 
         /// <summary>"iCloud save: saved 3 min ago", or why there's none.</summary>
         static string CloudLine()
@@ -219,11 +227,15 @@ namespace LastTide.Game
         }
 
         /// <summary>Account deletion (App Store guideline 5.1.1(v)): ends the Sign in with Apple link, unlinks purchases
-        /// from it and erases the island here and in iCloud. Last Tide keeps nothing on a server of its own.</summary>
+        /// from it and erases the island here and in iCloud. Last Tide keeps nothing on a server of its own. On Android
+        /// (no Apple sign-in, no iCloud) it erases the island on the device and starts a new statistics id.</summary>
         void ConfirmDeleteAccount()
         {
             Confirm("Delete your account?",
-                "This signs you out of Sign in with Apple, unlinks your purchases and erases your island, camp and backpack on this device and in iCloud. "
+                OnAndroid
+                ? "This erases your island, camp and backpack on this device and gives the game a new anonymous statistics id. "
+                  + "Purchases stay with your Google Play account and come back with Restore purchases. This cannot be undone."
+                : "This signs you out of Sign in with Apple, unlinks your purchases and erases your island, camp and backpack on this device and in iCloud. "
                 + "Purchases come back with Restore purchases. This cannot be undone.\n<size=26>To remove the app from your Apple ID too: iPhone Settings > your name > Sign in with Apple.</size>",
                 "DELETE", () =>
                 {
