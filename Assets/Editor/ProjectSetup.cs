@@ -119,6 +119,54 @@ namespace LastTide.EditorTools
                 PlayerSettings.iOS.SetLaunchScreenImage(launch, iOSLaunchScreenImageType.iPhoneLandscapeImage);
                 PlayerSettings.iOS.SetLaunchScreenImage(launch, iOSLaunchScreenImageType.iPadImage);
             }
+            ApplyAndroidSettings();
+        }
+
+        /// <summary>Google Play: the same package name as the iOS bundle id (it can never change once uploaded), 64-bit
+        /// IL2CPP (Play rejects Mono and 32-bit-only builds), the API level Play requires for new apps and updates.</summary>
+        public const int AndroidTargetApi = 36, AndroidMinApi = 24;
+
+        public static void ApplyAndroidSettings()
+        {
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Low);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)AndroidMinApi;
+            PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)AndroidTargetApi;
+            PlayerSettings.Android.preferredInstallLocation = AndroidPreferredInstallLocation.Auto;
+            PlayerSettings.Android.startInFullscreen = true;
+            PlayerSettings.Android.renderOutsideSafeArea = false; // the HUD's SafeArea keeps clear of cutouts either way
+            PlayerSettings.Android.minAspectRatio = 1f;
+            PlayerSettings.Android.resizeableActivity = true;     // tablets, foldables, Android 16's large-screen rules
+            PlayerSettings.Android.defaultWindowWidth = 1920; PlayerSettings.Android.defaultWindowHeight = 1080;
+            PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.Activity; // AdMob and RevenueCat expect the classic activity
+            // Assets/Plugins/Android/AndroidManifest.xml: Unity's Activity template plus POST_NOTIFICATIONS (Reminders.cs).
+            var so = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
+            var custom = so.FindProperty("useCustomMainManifest");
+            if (custom != null && !custom.boolValue) { custom.boolValue = true; so.ApplyModifiedProperties(); }
+            RegisterNotificationIcon();
+        }
+
+        /// <summary>The white palm-island silhouette Android shows in the status bar for reminders (Reminders.cs:
+        /// "icon_0"; drawn by Tools/art/notification_icon.py).</summary>
+        public const string NotificationIcon = "Assets/Art/notification_small.png";
+
+        static void RegisterNotificationIcon()
+        {
+            var imp = AssetImporter.GetAtPath(NotificationIcon) as TextureImporter;
+            if (imp == null) return;
+            if (!imp.isReadable || imp.textureCompression != TextureImporterCompression.Uncompressed || imp.mipmapEnabled)
+            {
+                imp.textureType = TextureImporterType.Default;
+                imp.isReadable = true; imp.mipmapEnabled = false; imp.alphaIsTransparency = true;
+                imp.npotScale = TextureImporterNPOTScale.None;
+                imp.textureCompression = TextureImporterCompression.Uncompressed;
+                imp.SaveAndReimport();
+            }
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(NotificationIcon);
+            Unity.Notifications.NotificationSettings.AndroidSettings.RemoveDrawableResource("icon_0");
+            Unity.Notifications.NotificationSettings.AndroidSettings.AddDrawableResource("icon_0", tex, Unity.Notifications.NotificationIconType.Small);
         }
     }
 

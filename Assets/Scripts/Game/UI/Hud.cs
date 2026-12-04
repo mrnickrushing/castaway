@@ -446,6 +446,7 @@ namespace LastTide.Game
         void Update()
         {
             var s = G.Session;
+            UpdateBack();
             UpdateJoystick();
             SetMeter(_healthFill, _healthText, s.State.health);
             _healthFill.color = s.State.health < 30 ? UIKit.Red : new Color(0.35f, 0.85f, 0.3f);

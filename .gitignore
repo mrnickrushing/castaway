@@ -42,3 +42,4 @@ Tools/**/obj/
 __pycache__/
 /Packages/packages-lock.json
 /art-src/
+/android/
