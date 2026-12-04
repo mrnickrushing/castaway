@@ -54,11 +54,9 @@ brings them back on a new phone. No subscriptions.
 
 ## Play Console: declarations
 
-- Ads: yes (rewarded only, never shown unasked). The Google Mobile Ads SDK adds the `AD_ID` permission and reads the
-  advertising ID even for non-personalised requests: answer the Advertising ID declaration with "Advertising or
-  marketing". (To match the iPhone policy line "we don't collect your advertising identifier" instead, remove it in
-  the manifest: `<uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />`;
-  that is a product decision, not made here.)
+- Ads: yes (rewarded only, never shown unasked). The manifest removes the `AD_ID` permission the Google Mobile Ads
+  SDK adds, so the game never reads the advertising ID (matching the policy line "we don't collect your advertising
+  identifier"): answer the Advertising ID declaration with "No".
 - Data safety: purchase history and app user ID (RevenueCat; app functionality); the anonymous play statistics
   (device ID hashed on the device, app interactions, performance; analytics; not linked to the player) to our own
   Cloudflare Worker; AdMob (device or other IDs, approximate location from IP; advertising, fraud prevention);
@@ -75,7 +73,5 @@ brings them back on a new phone. No subscriptions.
 - Purchases: "In-app purchases are processed by Apple through the App Store on iPhone and iPad, and by Google
   through Google Play on Android. ... (on Android, purchases are also tied to the Google account that made them)".
 - Reminders: "On Android 13 and later the game asks before sending reminders."
-- Optional adverts: on Android Google also receives the device's advertising ID (unless `AD_ID` is removed, above),
-  and the "What we don't do" line about the advertising identifier must then name iPhone only.
 - Deleting your data: "On Android, Delete account erases the saved game on the device; purchases stay with your
   Google account."
