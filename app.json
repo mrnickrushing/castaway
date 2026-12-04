@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "Last Tide",
+    "slug": "last-tide",
+    "owner": "rushingtechnologies",
+    "version": "1.0",
+    "orientation": "landscape",
+    "platforms": [
+      "ios"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.rushingtech.lasttide",
+      "supportsTablet": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "usesAppleSignIn": true,
+      "entitlements": {
+        "com.apple.developer.applesignin": [
+          "Default"
+        ],
+        "com.apple.developer.ubiquity-kvstore-identifier": "$(TeamIdentifierPrefix)com.rushingtech.lasttide"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "ff19b2d4-0072-4ef1-b772-bdbbffbc0a29"
+      }
+    }
+  }
+}

@@ -44,3 +44,4 @@ __pycache__/
 /art-src/
 /android/
 /.utmp/
+node_modules/
