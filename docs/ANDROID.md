@@ -71,8 +71,9 @@ player's own Google account (Google Drive's hidden app folder; no server of ours
   `9E:AC:1E:26:28:1B:B9:B2:2D:A9:03:99:5C:DB:8C:3A:54:AB:CB:FF` (so only builds installed from Google Play can sign in: a sideloaded bundle signed with the
   upload key would need a second credential). OAuth consent screen: External, in testing.
 - Still a draft: until the Play Games project is **published** (Play Games Services > Publishing) only testers of the
-  internal and closed tracks can sign in; everyone else plays on with a device-only save. Publishing needs the
-  description, category, icon and feature graphic on its Properties page. Not yet tested on a device (2026-12-05).
+  internal and closed tracks can sign in; everyone else plays on with a device-only save. Its Properties page
+  (description, category, icon, feature graphic) is filled in and it shows "Ready to publish": the Publish click and
+  moving the OAuth consent screen to production are left. Not yet tested on a device (2026-12-05).
 
 ## Play Console: in-app products to create
 
@@ -113,7 +114,7 @@ brings them back on a new phone. No subscriptions.
 
 - Your saved game: "... saved on your device and, on iPhone and iPad when you're signed in to iCloud, in your own
   iCloud storage ... On Android, when you're signed in to Google Play Games, it is also kept as a saved game in your
-  own Google account." (was: "the save stays on your device"; change the page when the Play Games build ships)
+  own Google account." (on the page since 2026-12-05)
 - Sign in with Apple: add "(iPhone and iPad only)".
 - Purchases: "In-app purchases are processed by Apple through the App Store on iPhone and iPad, and by Google
   through Google Play on Android. ... (on Android, purchases are also tied to the Google account that made them)".
