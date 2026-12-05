@@ -69,11 +69,12 @@ player's own Google account (Google Drive's hidden app folder; no server of ours
 - Console: Play Games Services project **984788872422** (Cloud project `rushingtech-lasttide-games`, the id is its project
   number), Saved Games on, one Android credential for `com.rushingtech.lasttide` with the **Play app-signing** SHA-1
   `9E:AC:1E:26:28:1B:B9:B2:2D:A9:03:99:5C:DB:8C:3A:54:AB:CB:FF` (so only builds installed from Google Play can sign in: a sideloaded bundle signed with the
-  upload key would need a second credential). OAuth consent screen: External, in testing.
+  upload key would need a second credential). OAuth consent screen: External, in production since
+  2026-12-05 (Branding: home page and privacy policy on `mrnickrushing.github.io`; no logo, so no verification).
 - Still a draft: until the Play Games project is **published** (Play Games Services > Publishing) only testers of the
   internal and closed tracks can sign in; everyone else plays on with a device-only save. Its Properties page
-  (description, category, icon, feature graphic) is filled in and it shows "Ready to publish": the Publish click and
-  moving the OAuth consent screen to production are left. Not yet tested on a device (2026-12-05).
+  (description, category, icon, feature graphic) is filled in and it shows "Ready to publish": only the Publish click
+  is left. Not yet tested on a device (2026-12-05).
 
 ## Play Console: in-app products to create
 
