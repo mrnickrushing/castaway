@@ -59,5 +59,34 @@ namespace LastTide.Tests
             g.State.noReminders = true;
             Assert.AreEqual(0, g.ReminderPlan().Count);
         }
+
+        [Test]
+        public void AFreshIslandNeverOverwritesTheCloudCopy()
+        {
+            // Android reads Google Play Games after launch: a reinstalled phone has begun a new island by then.
+            var cloud = new CloudMeta { SavedAt = 500, Level = 12, Device = "this-phone" };
+            Assert.AreEqual(CloudStep.Offer, CloudRules.Decide(true, cloud, "this-phone", 0, fresh: true), "same phone after a reinstall: ask");
+            Assert.AreEqual(CloudStep.Offer, CloudRules.Decide(true, cloud, "new-phone", 0, fresh: true), "a new phone: ask");
+            Assert.AreEqual(CloudStep.Upload, CloudRules.Decide(true, null, "new-phone", 0, fresh: true), "nothing saved yet: upload");
+            Assert.AreEqual(CloudStep.Upload, CloudRules.Decide(true, cloud, "this-phone", 500, fresh: false), "once answered, this phone's island is the one kept");
+        }
+
+        [Test]
+        public void TheSavedGameBoxRoundTrips()
+        {
+            var box = new System.Collections.Generic.Dictionary<string, string>
+            {
+                { "lasttide.save", "H4sIAAAA+/==" }, { "lasttide.meta", "1799999999.25|7|phone-a" }, { "odd", "tab\there\nnew\\line\r" }, { "empty", "" },
+            };
+            string text = CloudBox.Write(box);
+            var back = new System.Collections.Generic.Dictionary<string, string> { { "stale", "x" } };
+            CloudBox.Read(text, back);
+            CollectionAssert.AreEquivalent(box, back);
+            Assert.AreEqual(text, CloudBox.Write(back), "the same contents always give the same text");
+            CloudBox.Read("", back);
+            Assert.AreEqual(0, back.Count);
+            CloudBox.Read("no tab here\n\tno name\n", back);
+            Assert.AreEqual(0, back.Count, "lines that aren't name TAB value are skipped");
+        }
     }
 }

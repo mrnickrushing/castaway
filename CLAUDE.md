@@ -222,6 +222,9 @@ setting only.
   `~/.android-keys`, never in the repo or ProjectSettings). Android-only code is `#if UNITY_ANDROID && !UNITY_EDITOR`
   (AdMob unit, RevenueCat `goog_` key, notification channel + `icon_0`, the Play page for ratings); Settings hides
   Sign in with Apple and iCloud there and says Google Play (`Hud.OnAndroid`); the back button closes the top thing (`Hud.Back.cs`).
+  The cloud save on Android is a Google Play Games saved game (`Platform/PlayCloud.cs` + `Plugins/Android/PlayCloud.java`,
+  behind the same `CloudSave` calls as iCloud). It arrives after launch, so a game begun before it was seen is
+  `CloudSave.Fresh` and never overwrites it: the player is asked.
 - Shaders in `Resources/Shaders` (`LastTide/VertexLit`, `Terrain`, `Water`, `Ring`, `Ghost`, `Additive`).
 
 ## Verify every change in the real Editor

@@ -44,8 +44,35 @@ can never change once uploaded).
 | Rewarded adverts | AdMob unit `…/4749389986` | AdMob app `ca-app-pub-2509790196257770~9631172221`, unit `ca-app-pub-2509790196257770/2008492212`; debug builds use Google's test unit `ca-app-pub-3940256099942544/5224354917`. Play testing tracks run release builds: add testers' hashed device ids to `Ads.TestDevices` |
 | Reminders | iOS local notifications | channel `reminders` ("Island reminders"), Android 13+ asks on the first voyage, small icon `icon_0` |
 | Rating | Apple's rating sheet | the Play page: `market://details?id=com.rushingtech.lasttide`, else `https://play.google.com/store/apps/details?id=com.rushingtech.lasttide` |
-| Sign in with Apple, iCloud save | yes | not shown (purchases stay with the Google account; Restore brings them back) |
+| Sign in with Apple | yes | not shown (purchases stay with the Google account; Restore brings them back) |
+| Cloud save | iCloud key-value store | Google Play Games saved game (below) |
 | Back button | – | closes the top question, card, panel, build mode, island card, then the map (`Hud.Back`) |
+
+## Google Play Games: sign-in and cloud save
+
+iCloud's job on iPhone is done by a **Play Games Services saved game** on Android: one snapshot named `save` in the
+player's own Google account (Google Drive's hidden app folder; no server of ours).
+
+- SDK: `com.google.android.gms:play-services-games-v2:22.1.0`, added by `Assets/Editor/PlayGamesDependencies.xml` (the
+  resolver writes it into `mainTemplate.gradle`). No Unity plugin: `Assets/Plugins/Android/PlayCloud.java`
+  (`com.rushingtech.playcloud.PlayCloud`) is a small bridge that answers through `UnitySendMessage`, driven by
+  `Game/Platform/PlayCloud.cs`. The project id is the string `game_services_project_id` in
+  `Assets/Plugins/Android/PlayGames.androidlib` (read by the SDK's `com.google.android.gms.games.APP_ID` meta-data).
+- Play Games signs the player in by itself at launch (v2, no button needed); Settings shows the save's state, or a
+  SIGN IN row when the player is signed out. `PlayCloud` keeps a small name/value box (`Core/CloudBox.cs`) in the
+  snapshot, so `CloudSave` uses it exactly as it uses iCloud's key-value store.
+- The snapshot is read over the network a moment **after** launch, so a reinstalled or new phone has already begun a
+  new game when it arrives. That game is marked ``CloudSave.Fresh``: it never overwrites the cloud copy, the player is asked
+  ("Continue from your saved island?"). Writes go out at most once a minute and when the game goes to the background;
+  a write is refused if the snapshot changed since this device last read it (another device), and the player is asked.
+- Delete account empties the snapshot.
+- Console: Play Games Services project **984788872422** (Cloud project `rushingtech-lasttide-games`, the id is its project
+  number), Saved Games on, one Android credential for `com.rushingtech.lasttide` with the **Play app-signing** SHA-1
+  `9E:AC:1E:26:28:1B:B9:B2:2D:A9:03:99:5C:DB:8C:3A:54:AB:CB:FF` (so only builds installed from Google Play can sign in: a sideloaded bundle signed with the
+  upload key would need a second credential). OAuth consent screen: External, in testing.
+- Still a draft: until the Play Games project is **published** (Play Games Services > Publishing) only testers of the
+  internal and closed tracks can sign in; everyone else plays on with a device-only save. Publishing needs the
+  description, category, icon and feature graphic on its Properties page. Not yet tested on a device (2026-12-05).
 
 ## Play Console: in-app products to create
 
@@ -73,7 +100,8 @@ brings them back on a new phone. No subscriptions.
 - Ads: yes (rewarded only, never shown unasked). The manifest removes the `AD_ID` permission the Google Mobile Ads
   SDK adds, so the game never reads the advertising ID (matching the policy line "we don't collect your advertising
   identifier"): answer the Advertising ID declaration with "No".
-- Data safety: purchase history and app user ID (RevenueCat; app functionality); the anonymous play statistics
+- Data safety: purchase history and app user ID (RevenueCat; app functionality); the Play Games player id and the
+  saved game kept in the player's Google account (Play Games Services; app functionality); the anonymous play statistics
   (device ID hashed on the device, app interactions, performance; analytics; not linked to the player) to our own
   Cloudflare Worker; AdMob (device or other IDs, approximate location from IP; advertising, fraud prevention);
   all encrypted in transit; deletion: Settings > Delete account (on the device) and the support page.
@@ -84,10 +112,11 @@ brings them back on a new phone. No subscriptions.
 ## Privacy policy (gh-pages `privacy.html`): wording for Android (published 2026-12-05)
 
 - Your saved game: "... saved on your device and, on iPhone and iPad when you're signed in to iCloud, in your own
-  iCloud storage ... On Android the save stays on your device (and in Android's own device backup, if you use it)."
+  iCloud storage ... On Android, when you're signed in to Google Play Games, it is also kept as a saved game in your
+  own Google account." (was: "the save stays on your device"; change the page when the Play Games build ships)
 - Sign in with Apple: add "(iPhone and iPad only)".
 - Purchases: "In-app purchases are processed by Apple through the App Store on iPhone and iPad, and by Google
   through Google Play on Android. ... (on Android, purchases are also tied to the Google account that made them)".
 - Reminders: "On Android 13 and later the game asks before sending reminders."
-- Deleting your data: "On Android, Delete account erases the saved game on the device; purchases stay with your
-  Google account."
+- Deleting your data: "On Android, Delete account erases the saved game on the device and in Google Play Games;
+  purchases stay with your Google account."
