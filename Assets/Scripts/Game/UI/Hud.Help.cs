@@ -147,9 +147,19 @@ namespace LastTide.Game
                     s.ChoosePet(pets[(i + 1) % pets.Count].Id);
                     RefreshHelp();
                 });
-            // Sign in with Apple and the iCloud save are Apple's: Android has neither row (purchases stay with the
-            // Google account that made them, and RESTORE brings them back).
-            if (!OnAndroid)
+            // Sign in with Apple and the iCloud save are Apple's. Android backs the island up to the player's Google
+            // Play Games account instead (purchases stay with the Google account that made them; RESTORE brings them back).
+            if (OnAndroid)
+            {
+                if (PlayCloud.SignedIn) Setting(ref y, CloudLine(), "SAVE NOW", () =>
+                {
+                    if (!CloudSave.Available) { Toast("Still reading your Google Play Games save. Try again in a moment"); return; }
+                    GameRoot.Instance.Save(); CloudSave.Push(s.State, true); Toast("Saved to Google Play Games"); RefreshHelp();
+                });
+                else Setting(ref y, "Back up your island with Google Play Games", "SIGN IN", () =>
+                    PlayCloud.SignIn(ok => { if (!ok) Toast("Couldn't sign in to Google Play Games"); if (_helpOpen) RefreshHelp(); }));
+            }
+            else
             {
                 // Sign in with Apple: purchases follow the Apple ID to any device.
                 if (AppleAccount.SignedIn) Setting(ref y, "Signed in with Apple: purchases follow your Apple ID", "SIGN OUT", () => { AppleAccount.SignOut(); RefreshHelp(); });
@@ -197,14 +207,15 @@ namespace LastTide.Game
         /// <summary>Running on Android: Settings leaves out Apple's services and names Google Play instead.</summary>
         static bool OnAndroid { get { return Application.platform == RuntimePlatform.Android; } }
 
-        /// <summary>"iCloud save: saved 3 min ago", or why there's none.</summary>
+        /// <summary>"iCloud save: saved 3 min ago", or why there's none (on Android: "Google Play Games save: ...").</summary>
         static string CloudLine()
         {
-            if (!CloudSave.Available) return "iCloud save: sign in to iCloud on this device to back up";
+            string name = OnAndroid ? "Google Play Games save" : "iCloud save";
+            if (!CloudSave.Available) return OnAndroid ? name + ": reading..." : name + ": sign in to iCloud on this device to back up";
             double at = CloudSave.LastPushed;
-            if (at <= 0) return "iCloud save: not yet";
+            if (at <= 0) return name + ": not yet";
             double ago = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds() - at;
-            return "iCloud save: " + (ago < 90 ? "just now" : ago < 3600 ? Mathf.RoundToInt((float)(ago / 60)) + " min ago" : ago < 86400 ? Mathf.RoundToInt((float)(ago / 3600)) + " h ago" : "over a day ago");
+            return name + ": " + (ago < 90 ? "just now" : ago < 3600 ? Mathf.RoundToInt((float)(ago / 60)) + " min ago" : ago < 86400 ? Mathf.RoundToInt((float)(ago / 3600)) + " h ago" : "over a day ago");
         }
 
         static Font _systemFont;
@@ -228,12 +239,13 @@ namespace LastTide.Game
 
         /// <summary>Account deletion (App Store guideline 5.1.1(v)): ends the Sign in with Apple link, unlinks purchases
         /// from it and erases the island here and in iCloud. Last Tide keeps nothing on a server of its own. On Android
-        /// (no Apple sign-in, no iCloud) it erases the island on the device and starts a new statistics id.</summary>
+        /// (no Apple sign-in, no iCloud) it erases the island on the device and in the player's Google Play Games saved
+        /// game, and starts a new statistics id.</summary>
         void ConfirmDeleteAccount()
         {
             Confirm("Delete your account?",
                 OnAndroid
-                ? "This erases your island, camp and backpack on this device and gives the game a new anonymous statistics id. "
+                ? "This erases your island, camp and backpack on this device and in your Google Play Games save, and gives the game a new anonymous statistics id. "
                   + "Purchases stay with your Google Play account and come back with Restore purchases. This cannot be undone."
                 : "This signs you out of Sign in with Apple, unlinks your purchases and erases your island, camp and backpack on this device and in iCloud. "
                 + "Purchases come back with Restore purchases. This cannot be undone.\n<size=26>To remove the app from your Apple ID too: iPhone Settings > your name > Sign in with Apple.</size>",

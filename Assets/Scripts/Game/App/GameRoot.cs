@@ -99,6 +99,7 @@ namespace LastTide.Game
             foreach (var cam in FindObjectsByType<Camera>(FindObjectsSortMode.None)) Destroy(cam.gameObject);
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) Destroy(l.gameObject);
 
+            PlayCloud.Begin();   // Android: Google Play Games sign-in and the saved game (read while the island loads)
             var state = SaveSystem.Load();
             // The island in iCloud: a new phone (nothing saved here) continues from it at once; a newer one from
             // another device is offered once the island is up (see CloudRules).
@@ -111,7 +112,9 @@ namespace LastTide.Game
                 if (cloud != null && step == CloudStep.Adopt) { state = cloud; CloudSave.Seen = meta.SavedAt; Debug.Log("[LastTide] continued from the iCloud save"); }
                 else if (cloud != null) _offer = new KeyValuePair<CloudMeta, GameState>(meta, cloud);
             }
-            if (state == null) state = GameState.New();
+            // Android reads its cloud copy (Google Play Games) after launch: a new island begun before it has been seen
+            // must not overwrite it (CloudSave.Fresh; the player is asked when it turns up).
+            if (state == null) { state = GameState.New(); if (!startOver && PlayCloud.Supported) CloudSave.Fresh = true; }
             Session.UtcOffsetSeconds = (int)System.TimeZoneInfo.Local.GetUtcOffset(System.DateTime.Now).TotalSeconds;
             G.Session = new Session(state);
             G.Session.PetChanged += OnPetChanged;
@@ -166,12 +169,14 @@ namespace LastTide.Game
             _ready = true;
             yield return _loading.Finish();
             if (_offer.Value != null) OfferCloud(_offer.Key, _offer.Value);
+            else CloudSave.Recheck();   // Android: the saved game may have been read while the island was loading
         }
 
         KeyValuePair<CloudMeta, GameState> _offer;
         bool _offering;
 
-        /// <summary>Asks whether to switch to a newer island from iCloud (saved on another device).</summary>
+        /// <summary>Asks whether to switch to a newer island from iCloud (saved on another device). On Android the
+        /// copy is in Google Play Games and may also be this phone's own from before a reinstall.</summary>
         void OfferCloud(CloudMeta meta) { var cloud = CloudSave.Fetch(); if (cloud != null) OfferCloud(meta, cloud); }
 
         void OfferCloud(CloudMeta meta, GameState cloud)
@@ -179,9 +184,10 @@ namespace LastTide.Game
             if (_offering || Hud.Instance == null) return;
             _offering = true;
             var when = DateTimeOffset.FromUnixTimeMilliseconds((long)(meta.SavedAt * 1000)).ToLocalTime();
-            Hud.Instance.Confirm("Newer save in iCloud",
-                "Another device saved your island at level " + cloud.level + " on " + when.ToString("MMM d, h:mm tt") + ". Continue from it? This device's island (level " + G.Session.State.level + ") will be replaced.",
-                "USE ICLOUD SAVE", () =>
+            bool play = PlayCloud.Supported;
+            Hud.Instance.Confirm(play ? "Saved island found" : "Newer save in iCloud",
+                (play ? "Your Google Play Games account has an island saved at level " : "Another device saved your island at level ") + cloud.level + " on " + when.ToString("MMM d, h:mm tt") + ". Continue from it? This device's island (level " + G.Session.State.level + ") will be replaced.",
+                play ? "USE SAVED ISLAND" : "USE ICLOUD SAVE", () =>
                 {
                     CloudSave.Seen = meta.SavedAt;
                     SaveSystem.Save(cloud);
