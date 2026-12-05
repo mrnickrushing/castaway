@@ -81,7 +81,7 @@ brings them back on a new phone. No subscriptions.
   boxes, as on the App Store).
 - Privacy policy URL: `https://mrnickrushing.github.io/castaway/privacy.html` (gh-pages branch).
 
-## Privacy policy (gh-pages `privacy.html`): wording for Android, not yet published
+## Privacy policy (gh-pages `privacy.html`): wording for Android (published 2026-12-05)
 
 - Your saved game: "... saved on your device and, on iPhone and iPad when you're signed in to iCloud, in your own
   iCloud storage ... On Android the save stays on your device (and in Android's own device backup, if you use it)."
