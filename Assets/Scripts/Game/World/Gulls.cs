@@ -59,8 +59,12 @@ namespace LastTide.Game
         {
             float dt = Time.deltaTime;
             if (dt <= 0) return;
+            // Gulls roost at night: seen from above in moonlight they were only flat blue shapes.
+            bool night = G.Session != null && G.Session.IsNight;
             foreach (var b in _birds)
             {
+                if (b.T.gameObject.activeSelf == night) b.T.gameObject.SetActive(!night);
+                if (night) continue;
                 b.Retarget -= dt;
                 if (b.Retarget <= 0) { b.Goal = ShoreSpot(Random.value, Random.Range(0.7f, 1.05f)); b.Retarget = 20 + Random.value * 25; }
                 b.Centre = Vector3.MoveTowards(b.Centre, b.Goal, dt * 2.5f);

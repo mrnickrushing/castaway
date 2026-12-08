@@ -634,6 +634,7 @@ namespace LastTide.Game
     public sealed class GuideArrow : MonoBehaviour
     {
         Material _mat;
+        Transform _beacon;   // a bobbing chevron over the goal itself, so a goal a few steps away is never missed
 
         public static GuideArrow Create(Transform parent)
         {
@@ -653,8 +654,22 @@ namespace LastTide.Game
             var uv = new Vector2[mesh.vertexCount];
             for (int i = 0; i < uv.Length; i++) uv[i] = new Vector2(0, 0.6f);
             mesh.uv = uv;
+            // The beacon: a downward chevron standing up, turned to face the camera each frame.
+            var cb = new MeshBuilder();
+            cb.Tri(new Vector3(-0.45f, 0.55f, 0), new Vector3(0, 0, 0), new Vector3(0.45f, 0.55f, 0), Color.white);
+            cb.Tri(new Vector3(0.45f, 0.55f, 0), new Vector3(0, 0, 0), new Vector3(-0.45f, 0.55f, 0), Color.white);
+            var beacon = cb.ToObject("Goal beacon", parent, false);
+            beacon.GetComponent<MeshRenderer>().sharedMaterial = a._mat;
+            var bm = beacon.GetComponent<MeshFilter>().sharedMesh;
+            var buv = new Vector2[bm.vertexCount];
+            for (int i = 0; i < buv.Length; i++) buv[i] = new Vector2(0, 0.6f);
+            bm.uv = buv;
+            beacon.SetActive(false);
+            a._beacon = beacon.transform;
             return a;
         }
+
+        void OnDestroy() { if (_beacon != null) Destroy(_beacon.gameObject); }
 
         void LateUpdate()
         {
@@ -663,7 +678,21 @@ namespace LastTide.Game
             bool show = p != null && target.HasValue && !p.Working;
             var d = show ? target.Value - p.transform.position : Vector3.zero;
             d.y = 0;
-            if (show && d.magnitude < 4.5f) show = false;
+            // The beacon stands over the goal while it's in view (under 22 m) and the castaway hasn't reached it.
+            bool beacon = show && d.magnitude > 2.4f && d.magnitude < 22f;
+            if (_beacon != null)
+            {
+                if (_beacon.gameObject.activeSelf != beacon) _beacon.gameObject.SetActive(beacon);
+                if (beacon)
+                {
+                    var cam = Camera.main;
+                    _beacon.position = Island.Ground(target.Value) + Vector3.up * (2.6f + Mathf.Sin(Time.time * 3.2f) * 0.25f);
+                    if (cam != null) { var f = cam.transform.forward; f.y = 0; if (f.sqrMagnitude > 0.01f) _beacon.rotation = Quaternion.LookRotation(f); }
+                }
+            }
+            // The ground arrow leads until the castaway is nearly at the ring (it used to stop 4.5 m short, which hid
+            // the way to the hatchet, 4.3 m from where the game starts).
+            if (show && d.magnitude < 2.4f) show = false;
             var child = transform.GetChild(0).gameObject;
             if (child.activeSelf != show) child.SetActive(show);
             if (!show) return;

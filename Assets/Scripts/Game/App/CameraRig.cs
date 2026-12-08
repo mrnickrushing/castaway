@@ -145,7 +145,13 @@ namespace LastTide.Game
             Snap();
             // Trees and roofs between the camera and the castaway (or the build ghost) step aside.
             if (GameRoot.Instance != null && GameRoot.Instance.OnMap) _seeThrough.ShowAll();
-            else _seeThrough.Tick(Cam, Focus ?? _target.position);
+            else
+            {
+                var p = Player.Instance;
+                var fought = Focus == null && p != null ? (p.Locked ?? Enemy.Nearest(_target.position, 7f)) : null;
+                _seeThrough.Tick(Cam, Focus ?? _target.position, fought != null ? fought.transform.position : (Vector3?)null,
+                    Focus == null && p != null && p.Current != null ? p.Current.Pos : (Vector3?)null);
+            }
         }
     }
 }

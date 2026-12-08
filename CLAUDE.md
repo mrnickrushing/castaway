@@ -117,6 +117,11 @@ setting only.
   lagoon (`Island.Lagoon`; scenery checks `Island.Height` so nothing floats in it). Keep noise inputs off whole
   numbers: Unity's Perlin is flat on the lattice and drew a straight seam across the terrain. Location islands land a few metres above
   the waterline with the raft at the water's edge (`Island.RaftAt`); the ground noise is offset per island (`_gx`, `_gz`).
+- First session: the guide arrow leads until the castaway is 2.4 m from the goal, and a bobbing green chevron
+  (`GuideArrow` beacon) stands over the goal within 22 m; the hatchet is named over it from afar, and on the hatchet
+  step only its ring shows. Build steps list every material as have/need ("Wood 4/6 · Stone 0/5", `Hud.Tally`); the
+  quest card swells when a step completes. Level rewards open by themselves after two calm seconds (`Hud.AutoLevelUp`).
+  A felled palm leaves the scanned `tree_stump_01`; gulls roost at night; the trading post button is the painted chest.
 - The guide (quest card + green arrow) always says what to do next: build steps short of a material name it ("need 6
   Wood", or "craft 2 Rope (CRAFT)") and the arrow leads to a node that yields it, or its ingredients, then the station;
   crafting steps (`Quest.Craft`) list missing ingredients, then "ready: tap CRAFT". When a hunt target is all dead, the
@@ -194,8 +199,8 @@ setting only.
   the way toward it and looks down at least 46°, so the foe shows over the castaway's shoulder. Only fingers that came down on the open
   view pinch (walking + tapping attack never zooms); two landing within 0.25 s pinch even if one took the stick
   (`Hud.ReleaseStick`). No zooming while the map or a blocking card is up.
-- Trees, roofs and towers between the camera and the castaway (or the build ghost) switch to shadows-only while they
-  block the view (`App/SeeThrough.cs`, ticked by `CameraRig`; bounds rays, no shader change, so the scans' URP Lit
+- Trees, bushes, roofs and towers (over 1.3 m) between the camera and the castaway, the foe being fought, or the build
+  ghost switch to shadows-only while they block the view; only the node or site being worked stays drawn (`App/SeeThrough.cs`, ticked by `CameraRig`; bounds rays, no shader change, so the scans' URP Lit
   variants stay as they are). The HUD canvas uses `Expand` from 1920x1080: an iPad gets 1920x1440 and the panels fit.
   Phones (`UIKit.Phone`: under 4 in tall; in the Editor a Game view wider than 1.9:1) grow every `UIKit.Label` toward
   44 units by best fit (`UIKit.SetSize`, never below the size asked for), scale the field HUD by 1.2 (`GrowHudOnPhones`),
