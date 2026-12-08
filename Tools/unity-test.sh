@@ -21,9 +21,9 @@ if [ "$open_editor" = "True" ]; then
   RESULTS="$HOME/.config/unity3d/Rushing Technologies/Last Tide/TestResults.xml"
   unity status --until-ready --project-path "$ROOT" >/dev/null 2>&1 || true
   "${U[@]}" script eval --result-only 'UnityEditor.EditorApplication.isPlaying = false; return 0;' >/dev/null
-  idle=0
+  idle=0   # --result-only prints the bare value (False), not JSON
   for _ in $(seq 1 120); do
-    if "${U[@]}" script eval --result-only 'return UnityEditor.EditorApplication.isPlaying || UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode || UnityEditor.EditorApplication.isCompiling || UnityEditor.EditorApplication.isUpdating;' | grep -q '"result": false'; then idle=1; break; fi
+    if "${U[@]}" script eval --result-only 'return UnityEditor.EditorApplication.isPlaying || UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode || UnityEditor.EditorApplication.isCompiling || UnityEditor.EditorApplication.isUpdating;' | tr -d '"[:space:]' | grep -qix false; then idle=1; break; fi
     sleep 1
   done
   if [ "$idle" != 1 ]; then echo "the Editor didn't leave Play mode / finish compiling in 2 minutes"; exit 1; fi

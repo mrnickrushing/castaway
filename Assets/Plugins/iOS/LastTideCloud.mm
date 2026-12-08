@@ -11,12 +11,34 @@ static char *LTCopy(NSString *s)
     return out; // the C# marshaller frees it
 }
 
+// Counts iCloud's "changed externally" notices: the first sync after install or on a new device, and saves from the
+// player's other devices. CloudSave polls the count; a new island writes nothing until the first sync has come in.
+static volatile int gLTChanges = 0;
+static id gLTObserver = nil;
+
+static void LTObserve()
+{
+    if (gLTObserver != nil) return;
+    NSUbiquitousKeyValueStore *kv = [NSUbiquitousKeyValueStore defaultStore];
+    gLTObserver = [[NSNotificationCenter defaultCenter] addObserverForName:NSUbiquitousKeyValueStoreDidChangeExternallyNotification
+        object:kv queue:nil usingBlock:^(NSNotification *note) { __sync_fetch_and_add(&gLTChanges, 1); }];
+    [kv synchronize];
+}
+
 extern "C"
 {
     // Signed in to iCloud on this device (the store works only then).
     bool LTCloudAvailable()
     {
+        LTObserve();
         return [[NSFileManager defaultManager] ubiquityIdentityToken] != nil;
+    }
+
+    // How many external changes have arrived since launch.
+    int LTCloudChanges()
+    {
+        LTObserve();
+        return gLTChanges;
     }
 
     void LTCloudSet(const char *key, const char *value)

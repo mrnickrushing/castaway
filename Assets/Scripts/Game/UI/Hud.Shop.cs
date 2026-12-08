@@ -108,9 +108,22 @@ namespace LastTide.Game
         RectTransform _confirm;
 
         /// <summary>A small yes/no box ("Refill energy for 40 doubloons?").</summary>
-        public void Confirm(string title, string body, string yes, System.Action onYes, System.Action onNo = null, string noLabel = "NOT NOW")
+        /// <summary>What happens when the open dialog goes without an answer: another dialog replaces it, or (when
+        /// <see cref="_confirmBackCancels"/>) the back button. Null: nothing.</summary>
+        System.Action _confirmGone;
+        /// <summary>Back closes the dialog without an answer instead of pressing its No button (No does something).</summary>
+        bool _confirmBackCancels;
+
+        /// <param name="onDismiss">runs if the dialog is closed with neither button (replaced by another dialog, or Back
+        /// when <paramref name="backCancels"/>).</param>
+        /// <param name="backCancels">the No button is an action of its own (KEEP THIS ONE, GO ANYWAY), so the back button
+        /// must not press it: it just closes the dialog.</param>
+        public void Confirm(string title, string body, string yes, System.Action onYes, System.Action onNo = null, string noLabel = "NOT NOW",
+            System.Action onDismiss = null, bool backCancels = false)
         {
-            if (_confirm != null) Destroy(_confirm.gameObject);
+            if (_confirm != null) { Destroy(_confirm.gameObject); _confirm = null; var gone = _confirmGone; _confirmGone = null; gone?.Invoke(); }
+            _confirmGone = onDismiss;
+            _confirmBackCancels = backCancels;
             _confirm = UIKit.Img("Confirm", _root, null, new Color(0, 0, 0, 0.8f)).rectTransform;
             _confirm.Fill();
             _confirm.GetComponent<Image>().raycastTarget = true;
@@ -125,11 +138,11 @@ namespace LastTide.Game
             box.sizeDelta = new Vector2(860, Mathf.Max(420, 110 + textH + 150));
             if (noLabel != null)   // null: just the one button (an information box)
             {
-                var no = UIKit.Button("No", box, noLabel, new Color(0.35f, 0.35f, 0.36f), () => { Destroy(_confirm.gameObject); onNo?.Invoke(); }, 32);
+                var no = UIKit.Button("No", box, noLabel, new Color(0.35f, 0.35f, 0.36f), () => { _confirmGone = null; Destroy(_confirm.gameObject); onNo?.Invoke(); }, 32);
                 ((RectTransform)no.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-190, 34), new Vector2(330, 84));
             }
-            bool harm = yes == "DELETE" || yes == "START OVER" || yes == "THROW AWAY"; // can't be undone: red, not gold
-            var ok = UIKit.Button("Yes", box, yes, harm ? new Color(0.72f, 0.2f, 0.16f) : new Color(0.8f, 0.62f, 0.12f), () => { Destroy(_confirm.gameObject); onYes(); }, 32);
+            bool harm = yes == "DELETE" || yes == "START OVER" || yes == "THROW AWAY" || yes == "REPLACE IT"; // can't be undone: red, not gold
+            var ok = UIKit.Button("Yes", box, yes, harm ? new Color(0.72f, 0.2f, 0.16f) : new Color(0.8f, 0.62f, 0.12f), () => { _confirmGone = null; Destroy(_confirm.gameObject); onYes(); }, 32);
             ((RectTransform)ok.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(noLabel != null ? 190 : 0, 34), new Vector2(330, 84));
         }
 
@@ -146,8 +159,16 @@ namespace LastTide.Game
             var box = (RectTransform)_confirm.Find("Box");
             box.sizeDelta += new Vector2(0, 100);
             foreach (RectTransform c in box) if (c.name == "No" || c.name == "Yes") c.anchoredPosition += new Vector2(0, 100);
-            var watch = UIKit.Button("Ad", box, "FREE:  " + adLabel, new Color(0.16f, 0.5f, 0.3f), () => { Destroy(_confirm.gameObject); Ads.Watch(reward); }, 32);
+            var watch = UIKit.Button("Ad", box, "FREE:  " + adLabel, new Color(0.16f, 0.5f, 0.3f), () => { _confirmGone = null; Destroy(_confirm.gameObject); Ads.Watch(reward); }, 32);
             ((RectTransform)watch.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 34), new Vector2(710, 84));
+        }
+
+        /// <summary>Closes the open dialog without an answer (its <c>onDismiss</c> runs).</summary>
+        public void DismissConfirm()
+        {
+            if (_confirm == null) return;
+            Destroy(_confirm.gameObject); _confirm = null;
+            var gone = _confirmGone; _confirmGone = null; gone?.Invoke();
         }
 
         /// <summary>What a supply crate or gold chest can hold, and how likely each thing is.</summary>

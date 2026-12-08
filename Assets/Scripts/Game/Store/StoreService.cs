@@ -166,11 +166,17 @@ namespace LastTide.Game
         {
             public override void CustomerInfoReceived(Purchases.CustomerInfo info)
             {
-                if (G.Session != null && G.Session.HasPendingPurchases) LastTide.Game.Store.Deliver(ToReceipts(info));
+                // A purchase still being answered is delivered by its own callback: the receipt here can carry a different
+                // id for the same transaction, and granting it twice would be a double delivery.
+                var r = ToReceipts(info);
+                if (r != null) r.RemoveAll(x => InFlight.Contains(x.ProductId));
+                if (G.Session != null && G.Session.HasPendingPurchases) LastTide.Game.Store.Deliver(r);
             }
         }
 
         static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        /// <summary>Products whose purchase call hasn't answered yet.</summary>
+        static readonly HashSet<string> InFlight = new HashSet<string>();
 
         static List<StoreReceipt> ToReceipts(Purchases.CustomerInfo info)
         {
@@ -212,8 +218,10 @@ namespace LastTide.Game
         public void Purchase(string productId, Action<PurchaseOutcome, string> done)
         {
             if (!_booted) { done(PurchaseOutcome.Cancelled, "The store is still loading. Try again in a moment."); return; }
+            InFlight.Add(productId);
             _purchases.PurchaseProduct(productId, result =>
             {
+                InFlight.Remove(productId);
                 if (result.UserCancelled) { done(PurchaseOutcome.Cancelled, "Purchase cancelled."); return; }
                 if (result.Error != null) { done(PurchaseOutcome.Failed, result.Error.Message); return; }
                 var tx = result.StoreTransaction;
@@ -221,7 +229,8 @@ namespace LastTide.Game
                 if (string.IsNullOrEmpty(id)) // fall back to the account's newest transaction for this product
                 {
                     var r = ToReceipts(result.CustomerInfo);
-                    if (r != null) id = r.Where(x => x.ProductId == productId).OrderByDescending(x => x.PurchasedAt).Select(x => x.TransactionId).FirstOrDefault();
+                    if (r != null) id = r.Where(x => x.ProductId == productId && (G.Session == null || !G.Session.AlreadyGranted(x.TransactionId)))
+                        .OrderByDescending(x => x.PurchasedAt).Select(x => x.TransactionId).FirstOrDefault();
                 }
                 done(PurchaseOutcome.Paid, id);
             }, "inapp");

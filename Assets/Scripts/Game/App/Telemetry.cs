@@ -201,8 +201,12 @@ namespace LastTide.Game
             _sending = false;
         }
 
+        bool _wasPaused;   // Android sends OnApplicationPause(false) once at launch too: that isn't a new sitting
+
         void OnApplicationPause(bool paused)
         {
+            if (!paused && !_wasPaused) return;
+            _wasPaused = paused;
             if (paused)
             {
                 Send("Session.paused");

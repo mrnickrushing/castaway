@@ -95,7 +95,7 @@ namespace LastTide.Game
             if (!s.AtHome || free >= TripRoom || !s.Storages.GetEnumerator().MoveNext()) return false;
             Confirm("Room for the trip?", (free == 0 ? "Your backpack is full." : "Only " + free + " free slot" + (free == 1 ? "" : "s") + " in your backpack.")
                 + "\nSTORE & GO puts the materials you don't need right now in your chest, then sets off.",
-                "STORE & GO", () => { MakeRoom(); go(); }, go, "GO ANYWAY");
+                "STORE & GO", () => { MakeRoom(); go(); }, go, "GO ANYWAY", null, true);
             return true;
         }
 

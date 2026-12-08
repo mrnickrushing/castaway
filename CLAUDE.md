@@ -204,7 +204,10 @@ setting only.
   `lasttide-listing` in the train app); see `docs/STORE.md`.
 - Accounts (`Game/Platform`): Sign in with Apple (`AppleAccount`, lupidan package; links RevenueCat purchases, names
   the castaway), the save in the player's iCloud key-value store (`CloudSave` + `Plugins/iOS/LastTideCloud.mm`; no
-  server; `Core/CloudRules`: a new phone adopts it, a newer save from another device is offered, never overwritten),
+  server; `Core/CloudRules`: a new phone adopts it, a newer save from another device is offered, never overwritten;
+  each upload carries a counter (`CloudMeta.Seq`) so the order never depends on two phones' clocks; a reinstall waits
+  for iCloud's first sync (`CloudSave.Known`) before uploading; Back on the offer means "decide later", and keeping a
+  newer cloud save asks REPLACE IT first),
   local reminders (`Reminders`, `Session.ReminderPlan`; permission asked on the first voyage), Settings rows for all
   of it plus Name and Delete account (erases iCloud + local, signs out). `Editor/IosCapabilities.cs` writes
   `LastTide.entitlements` with literal ids; the bundle id's capabilities come from `Tools/appstore/capabilities.py`.
@@ -216,7 +219,8 @@ setting only.
   button under three doubloon purchases (refill energy: +50; recover the backpack; finish a voyage with under ten
   minutes to go), five a day (`AdsPerDay`), requests non-personalised (`npa`), SDK started only once `Settled`. The
   App ID is in `Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset`; debug and TestFlight builds use Google's test
-  unit (`Telemetry.TestBuild`), App Store builds `Ads.LiveUnit`. In the Editor an advert counts as watched at once.
+  unit (`Telemetry.TestBuild`), App Store builds `Ads.LiveUnit`. In the Editor an advert counts as watched at once. The reward is granted the moment it's
+  earned, not when the advert closes; the daily caps (adverts, season takes) never refill when the clock goes back.
 - Android / Google Play (`docs/ANDROID.md`): package `com.rushingtech.lasttide`, IL2CPP ARM64, API 24-36, Activity entry,
   custom main manifest (`Plugins/Android`, POST_NOTIFICATIONS), signed bundle by `Tools/android-build.sh` (Unity batch mode, from a second worktree; upload key in
   `~/.android-keys`, never in the repo or ProjectSettings). Android-only code is `#if UNITY_ANDROID && !UNITY_EDITOR`

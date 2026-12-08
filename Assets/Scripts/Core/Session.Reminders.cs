@@ -35,8 +35,10 @@ namespace LastTide.Core
                 double full = NextEnergyIn + (World.EnergyMax - Math.Floor(State.energy) - 1) * World.EnergyEvery;
                 if (full > 600) list.Add(new Reminder(full, "Energy is full", "Your castaway is rested: " + World.EnergyMax + " energy to sail anywhere."));
             }
-            // Tomorrow's free season takes, mid-morning local time.
+            // Today's free season takes, if they're still there in the early evening; else tomorrow's, mid-morning.
             double nextDay = (Today + 1) * 86400.0 - UtcOffsetSeconds;
+            double evening = nextDay - 6 * 3600 - now;
+            if (TakesLeft > 0 && evening > 1800) list.Add(new Reminder(evening, "Free season points", TakesLeft + " free season take" + (TakesLeft == 1 ? " is" : "s are") + " still waiting today."));
             double takes = nextDay + 10 * 3600 - now;
             list.Add(new Reminder(takes, "Free season points", Season.TakesPerDay + " free season takes are waiting for you today."));
             if (Math.Abs(takes - 24 * 3600) > 6 * 3600) list.Add(new Reminder(24 * 3600, "The tide has turned", "New loot has washed up on the islands. Your castaway is waiting on the beach."));
