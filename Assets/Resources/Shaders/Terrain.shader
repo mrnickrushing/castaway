@@ -222,6 +222,11 @@ Shader "LastTide/Terrain"
                 float slope = 1 - saturate(nGeo.y);
                 albedo *= lerp(1.04, 0.8, saturate(slope * 3.2));
 
+                // Wet sand: a darker, glossy band just above the waterline (the sea sits at y = 0), its upper edge
+                // creeping up and back as if the waves were lapping. Only on bare ground, not grass or rock.
+                float lap = 0.55 + 0.18 * sin(_Time.y * 0.7 + pos.x * 0.06 + pos.z * 0.045) + 0.1 * sin(_Time.y * 1.3 + pos.z * 0.11);
+                float wet = (1 - smoothstep(lap * 0.35, lap, pos.y)) * saturate(1 - grassW * 1.5) * (1 - rockW);
+                albedo = lerp(albedo, albedo * float3(0.56, 0.55, 0.53), wet * 0.9);
                 float3 vcol = i.color.rgb;
                 #if !defined(UNITY_COLORSPACE_GAMMA)
                     vcol = SRGBToLinear(vcol);
@@ -245,7 +250,7 @@ Shader "LastTide/Terrain"
                 SurfaceData s = (SurfaceData)0;
                 s.albedo = albedo;
                 s.metallic = 0;
-                s.smoothness = lerp(saturate(1 - n.b) * 0.5, 0.1, remainder);
+                s.smoothness = lerp(lerp(saturate(1 - n.b) * 0.5, 0.1, remainder), 0.66, wet);
                 s.occlusion = lerp(lerp(1, n.r, 0.8), 1, remainder);
                 s.alpha = 1;
 

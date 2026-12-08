@@ -69,7 +69,7 @@ namespace LastTide.Game
             _buildBar.gameObject.SetActive(false);
             if (_gridLines != null) _gridLines.SetActive(false);
             CameraRig.Instance.Focus = null;
-            CameraRig.Instance.Distance = 17;
+            CameraRig.Instance.Distance = CameraRig.DefaultDistance;
         }
 
         void RefreshBuild()

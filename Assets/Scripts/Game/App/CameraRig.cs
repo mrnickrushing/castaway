@@ -13,7 +13,9 @@ namespace LastTide.Game
         public Camera Cam { get; private set; }
         Transform _target;
         Vector3 _focus;
-        public float Distance = 17f;
+        /// <summary>The usual view: 14 m (17 left the castaway a speck, about 60 px tall on a phone).</summary>
+        public const float DefaultDistance = 14f;
+        public float Distance = DefaultDistance;
         /// <summary>Looking down at the usual distance and further out; flatter close in, nearly over the shoulder.</summary>
         public float Pitch { get { return Mathf.Lerp(CloseUpPitch, 52f, Mathf.InverseLerp(MinDist, 17f, Distance)); } }
         /// <summary>When set, the camera looks here instead of at the castaway (build mode follows the ghost).</summary>
@@ -47,7 +49,35 @@ namespace LastTide.Game
             return rig;
         }
 
-        float _shake;
+        float _shake, _panRate = 5f;
+        Coroutine _flyover;
+
+        /// <summary>Landfall: open on <paramref name="at"/> (the island's landmark), a little wider, then ease down to the
+        /// castaway at the raft once the loading screen has gone. Moving the stick cuts it short.</summary>
+        public void Flyover(Vector3 at)
+        {
+            if (_flyover != null) StopCoroutine(_flyover);
+            _flyover = StartCoroutine(FlyoverRun(Island.Ground(at + new Vector3(0, 0, 4f))));   // aimed a little past it: towers lean up the screen
+        }
+
+        System.Collections.IEnumerator FlyoverRun(Vector3 at)
+        {
+            float was = Distance;
+            Focus = at; _focus = at; Distance = Mathf.Max(was, 27f); Snap();
+            while (LoadingScreen.Active) { _focus = at; Snap(); yield return null; }
+            for (float t = 0; t < 2f; t += Time.unscaledDeltaTime)
+            {
+                if (Player.Instance != null && Player.Instance.Velocity.sqrMagnitude > 0.5f) break;
+                yield return null;
+            }
+            Focus = null; _panRate = 1.4f;
+            for (float t = 0; t < 2.4f; t += Time.unscaledDeltaTime)
+            {
+                Distance = Mathf.Lerp(Distance, was, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 1.6f));
+                yield return null;
+            }
+            Distance = was; _panRate = 5f; _flyover = null;
+        }
 
         /// <summary>A jolt that dies away in about a third of a second (the castaway taking a blow). Bigger calls win.</summary>
         public static void Shake(float amount) { if (Instance != null) Instance._shake = Mathf.Max(Instance._shake, amount); }
@@ -139,12 +169,12 @@ namespace LastTide.Game
             _fightW = Mathf.MoveTowards(_fightW, foe != null ? 1f : 0f, Time.deltaTime * 2.5f);
             if (foe != null) { var off = foe.transform.position - _target.position; off.y = 0; _fightOff = off; }
             var goal = Focus ?? (_target.position + lead + _fightOff * 0.4f * _fightW);
-            _focus = Vector3.Lerp(_focus, goal, 1 - Mathf.Exp(-Time.deltaTime * 5f));
+            _focus = Vector3.Lerp(_focus, goal, 1 - Mathf.Exp(-Time.deltaTime * _panRate));
             Pinch();
             if (!Hud.OverUI(-1) && !Blocked) Distance = Mathf.Clamp(Distance - Input.mouseScrollDelta.y, MinDist, MaxDist);
             Snap();
             // Trees and roofs between the camera and the castaway (or the build ghost) step aside.
-            if (GameRoot.Instance != null && GameRoot.Instance.OnMap) _seeThrough.ShowAll();
+            if ((GameRoot.Instance != null && GameRoot.Instance.OnMap) || _flyover != null) _seeThrough.ShowAll();   // the landmark is the point of a flyover
             else
             {
                 var p = Player.Instance;

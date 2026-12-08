@@ -86,6 +86,15 @@ setting only.
   `renderScale`) and drops 0.05 at a time to 0.6 while frames run long, back up after 20 steady seconds; Settings'
   Battery saver runs at 30 fps (PlayerPrefs `lt_battery_saver`, per device). SSAO is half resolution. Measured
   2026-11-10: home ~0.9M tris / 321 batches, the other islands 0.27-0.51M.
+- Look by island and hour (`App/DayNight.cs`): each island has its own day grade and haze (`DayNight.Looks`: Palm
+  Grove lush green, Limestone Ridge pale glare, Smuggler's Cave cold teal, the Pirate Camp smoky orange...), blended by
+  daylight; a golden-hour volume builds from phase 0.5 to 0.61 and night closes in 0.63-0.7 (gameplay night still starts
+  at 2/3); dawn is pink. The sun never drops under 20 degrees by day. Wet sand: a darker glossy band above the waterline
+  with a lapping edge (`Terrain.shader`). Landfall opens on the landmark (`CameraRig.Flyover`, see-through off) and
+  eases down to the raft; location beaches are dressed with scans (`WorldBuilder.BeachDressing`: wreckage by the raft,
+  rocks in the shallows, pebbles; own dice, after `PlanSpot`). The default zoom is 14 m (`CameraRig.DefaultDistance`).
+  Phones plant 65% of the grass (iPads 80%, `FrameBudget.GrassScale`), cast shadows to 32 m, and drop SSAO if frames
+  still run long at the lowest render scale.
 - Look: ACES tonemapping, HDRI reflections (`Resources/Sky`), SSAO (radius 0.4), shadows to 50 m; the sea refracts
   the opaque texture with depth absorption and caustics (`Water.shader`, needs URP opaque + depth textures). Never add
   a negative lift to the grading: it crushes the night to black.

@@ -168,7 +168,7 @@ namespace LastTide.Game
                 decor.Pop();
             }
             decor.ToObject("Undergrowth", world, false);
-            var grass = GrassField.Build(world, 1.6f, 7);
+            var grass = GrassField.Build(world, 1.6f * FrameBudget.GrassScale, 7);
             Gulls.Create(world, 7, 11);
             if (grass != null)
                 foreach (var piece in G.Session.State.pieces)
@@ -237,7 +237,7 @@ namespace LastTide.Game
             }
             Jungle(world, loc.Biome == Biome.Grove ? 50 : loc.Biome == Biome.Shore || loc.Biome == Biome.Pier ? 14 : 28, 0.45f);
             Undergrowth(world, 600);
-            GrassField.Build(world, loc.Biome == Biome.Grove ? 2f : 1.2f, loc.Id.GetHashCode());
+            GrassField.Build(world, (loc.Biome == Biome.Grove ? 2f : 1.2f) * FrameBudget.GrassScale, loc.Id.GetHashCode());
             Gulls.Create(world, loc.Biome == Biome.Cave ? 3 : 5, loc.Id.GetHashCode());
 
             var dens = new GameObject("Dens").AddComponent<Dens>();
@@ -261,6 +261,83 @@ namespace LastTide.Game
                 ShipSpot.Create(nodes, Island.Ground(shore));
             }
             PlanSpot(nodes, loc);
+            BeachDressing(world, loc);
+        }
+
+        /// <summary>
+        /// Every landing used to be a raft on blank sand. Dresses the beach with scanned set pieces: what washed up
+        /// with the castaway beside the raft (planks, a rope coil), weathered rocks standing in the shallows round the
+        /// coast, and pebbles strewn over the sand. Pure scenery (no rings, no obstacles) drawn from its own dice
+        /// after everything else, so no harvest key or den moves.
+        /// </summary>
+        static void BeachDressing(Transform world, LocationDef loc)
+        {
+            if (ModelRegistry.Prefab(ModelRegistry.Scan, "stone_01") == null) return;
+            var rng = new System.Random(loc.Id.GetHashCode() ^ 0x5EED);
+            System.Func<float> rn = () => (float)rng.NextDouble();
+            var holder = new GameObject("Beach dressing").transform;
+            holder.SetParent(world, false);
+
+            bool Put(string id, Vector3 at, float width, float sink = 0.05f)
+            {
+                var go = ModelRegistry.Spawn(ModelRegistry.Scan, id, holder);
+                if (go == null) return false;
+                go.transform.position = at;
+                go.transform.rotation = Quaternion.Euler(0, rn() * 360f, 0) * go.transform.rotation;
+                var rs = go.GetComponentsInChildren<Renderer>();
+                if (rs.Length == 0) return true;
+                var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                go.transform.localScale *= width / Mathf.Max(0.01f, Mathf.Max(b.size.x, b.size.z));
+                b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                go.transform.position += Vector3.up * (at.y - b.min.y - sink * b.size.y);
+                foreach (var r in rs) r.shadowCastingMode = width < 0.6f ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
+                return true;
+            }
+
+            // Washed up with the castaway, a step or two from the raft.
+            var raft = Island.RaftAt;
+            foreach (var (id, w) in new[] { ("planks", 2.2f), ("ropecoil", 0.8f), ("wooden_barrels_01_d", 1.1f) })
+                for (int t = 0; t < 10; t++)   // a few tries round the raft for dry, free ground
+                {
+                    float ang = rn() * Mathf.PI * 2, d = 3f + rn() * 3f;
+                    var p = raft + new Vector3(Mathf.Cos(ang) * d, 0, Mathf.Sin(ang) * d);
+                    if (Island.Height(p.x, p.z) < 0.15f || !Free(p, 1.2f)) continue;
+                    Put(id, Island.Ground(p), w); Take(p, 1.2f); break;
+                }
+
+            // Rocks standing in the shallows: find the waterline along spokes from the centre.
+            int spokes = 22;
+            for (int i = 0; i < spokes; i++)
+            {
+                if (rn() < 0.35f) continue;
+                float a = (i + rn() * 0.6f) / spokes * Mathf.PI * 2;
+                var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                float r0 = Island.Shore(dir.x, dir.z) * 0.5f, r1 = Island.Shore(dir.x, dir.z) * 1.3f;
+                for (int k = 0; k < 14; k++) { float m = (r0 + r1) / 2; var q = dir * m; if (Island.Height(q.x, q.z) > -0.25f) r0 = m; else r1 = m; }
+                var at = dir * r0;
+                if (Vector3.Distance(at, raft) < 7f || !Free(at, 2.5f, true)) continue;
+                at.y = Island.Height(at.x, at.z);
+                Put(rn() < 0.55f ? "coast_rocks_05" : "rock_moss_set_01_e", at, 1.4f + rn() * 2.2f, 0.25f);
+                Take(at, 2f);
+                // A smaller one alongside, now and then.
+                if (rn() < 0.5f) { var b2 = at + new Vector3(rn() * 3 - 1.5f, 0, rn() * 3 - 1.5f); b2.y = Island.Height(b2.x, b2.z); Put("stone_01", b2, 0.5f + rn() * 0.6f, 0.3f); }
+            }
+
+            // Pebbles strewn over the sand.
+            for (int i = 0, placed = 0; i < 400 && placed < 55; i++)
+            {
+                var p = new Vector3((rn() * 2 - 1) * Island.Radius, 0, (rn() * 2 - 1) * Island.Radius);
+                float h = Island.Height(p.x, p.z);
+                if (h < 0.1f || h > 1.4f || !Free(p, 0.6f)) continue;
+                Put(rn() < 0.7f ? "stone_01" : "rock_moss_set_01_d", Island.Ground(p), 0.3f + rn() * 0.45f, 0.2f);
+                // pebbles lie in little groups
+                for (int g = 0, n = (int)(rn() * 3); g < n; g++)
+                {
+                    var q = p + new Vector3(rn() * 1.6f - 0.8f, 0, rn() * 1.6f - 0.8f);
+                    Put("stone_01", Island.Ground(q), 0.15f + rn() * 0.2f, 0.2f);
+                }
+                placed++;
+            }
         }
 
         /// <summary>The plans left at the landmark (Content.Islands). Placed last and always looked for, found or not,
