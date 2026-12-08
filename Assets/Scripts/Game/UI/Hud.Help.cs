@@ -30,6 +30,7 @@ namespace LastTide.Game
         void BuildHelp()
         {
             _help = UIKit.Img("Help", _root, null, new Color(0.1f, 0.13f, 0.13f, 1f)).rectTransform;
+            UIKit.Sheet(_help);
             _help.Fill();
             _help.GetComponent<Image>().raycastTarget = true;
             var x = UIKit.Button("Close", _help, "X", new Color(0, 0, 0, 0), () => { _helpOpen = false; _dirty = true; }, 80);

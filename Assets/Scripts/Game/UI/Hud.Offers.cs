@@ -14,6 +14,7 @@ namespace LastTide.Game
         void BuildOffers()
         {
             _offers = UIKit.Img("Offers", _root, null, new Color(0.03f, 0.04f, 0.03f, 0.94f)).rectTransform;
+            UIKit.Sheet(_offers);
             _offers.Fill();
             _offers.GetComponent<Image>().raycastTarget = true;
             var x = UIKit.Button("Close", _offers, "X", new Color(0, 0, 0, 0), () => { _offersOpen = false; _dirty = true; }, 80);

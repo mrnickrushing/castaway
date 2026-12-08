@@ -150,6 +150,7 @@ namespace LastTide.Game
         void BuildPanels(RectTransform safe)
         {
             _inv = UIKit.Img("Inventory", _root, null, new Color(0.2f, 0.22f, 0.2f, 1f)).rectTransform;
+            UIKit.Sheet(_inv);
             _inv.Fill();
             _inv.GetComponent<Image>().raycastTarget = true;
             var head = UIKit.Img("Pack", _inv, UIKit.Symbol("pack"), new Color(0.85f, 0.85f, 0.8f));
@@ -180,9 +181,6 @@ namespace LastTide.Game
             _invSide.offsetMin = new Vector2(1080, 130); _invSide.offsetMax = new Vector2(-240, -110);
             var x = UIKit.Button("Close", _inv, "X", new Color(0, 0, 0, 0), CloseAll, 80);
             ((RectTransform)x.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-70, -20), new Vector2(120, 120));
-            var cl = UIKit.Label("CLOSE", _inv, "CLOSE", 40, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleCenter, false);
-            cl.rectTransform.Place(new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-130, -230), new Vector2(200, 50));
-            cl.rectTransform.localRotation = Quaternion.Euler(0, 0, 90);
             _inv.gameObject.SetActive(false);
         }
 
@@ -389,7 +387,10 @@ namespace LastTide.Game
             var b = UIKit.Button("Slot", parent, null, selected ? new Color(0.15f, 0.5f, 0.5f) : held ? new Color(0.3f, 0.45f, 0.25f) : new Color(0.12f, 0.13f, 0.12f), tap);
             var rt = (RectTransform)b.transform;
             rt.Place(new Vector2(0, 1), new Vector2(0, 1), at, new Vector2(size, size));
-            b.GetComponent<Image>().sprite = null;
+            var bi = b.GetComponent<Image>();
+            bi.sprite = null;
+            // A plain slot is a canvas card with a brass edge; the picked one and the one in hand stay solid colour.
+            if (!selected && !held && UIKit.Kit("card") != null) { bi.sprite = UIKit.Kit("card"); bi.type = Image.Type.Sliced; bi.color = Color.white; }
             if (sl == null || sl.Empty) return rt;
             UIKit.ItemIcon(b.transform, sl.id, size * 0.78f);
             var d = Content.Item(sl.id);
@@ -437,9 +438,29 @@ namespace LastTide.Game
 
         // ------------------------------------------------------------------ the right: item, storage, station
 
+        /// <summary>USE, SPLIT and DROP only look pressable with something picked (SORT always works). USE needs a thing
+        /// that can be used, SPLIT a stack of two or more.</summary>
+        void InvButtonStates()
+        {
+            if (_invButtons == null) return;
+            var s = G.Session;
+            bool picked = _sel >= 0 && _sel < s.State.backpack.Count && !s.State.backpack[_sel].Empty;
+            var sl = picked ? s.State.backpack[_sel] : null;
+            bool[] on = { picked, picked && sl.n > 1, true, picked };
+            for (int i = 0; i < _invButtons.childCount && i < on.Length; i++)
+            {
+                var b = _invButtons.GetChild(i).GetComponent<Button>();
+                if (b == null) continue;
+                b.interactable = on[i];
+                var t = b.GetComponentInChildren<Text>();
+                if (t != null) t.color = on[i] ? Color.white : new Color(1, 1, 1, 0.35f);
+            }
+        }
+
         void ItemPanel()
         {
             var s = G.Session;
+            InvButtonStates();
             if (_sel < 0 || s.State.backpack[_sel].Empty)
             {
                 BagOverview();

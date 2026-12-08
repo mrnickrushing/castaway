@@ -20,6 +20,7 @@ namespace LastTide.Game
         void BuildPath()
         {
             _path = UIKit.Img("Path", _root, null, new Color(0.36f, 0.38f, 0.33f, 1f)).rectTransform;
+            UIKit.Sheet(_path);
             _path.Fill();
             _path.GetComponent<Image>().raycastTarget = true;
             var tab = UIKit.Img("Tab", _path, null, new Color(0.15f, 0.5f, 0.5f)).rectTransform;
@@ -30,9 +31,6 @@ namespace LastTide.Game
             _pathBody.anchorMin = Vector2.zero; _pathBody.anchorMax = Vector2.one; _pathBody.offsetMin = new Vector2(90, 30); _pathBody.offsetMax = new Vector2(-240, -120);
             var x = UIKit.Button("Close", _path, "X", new Color(0, 0, 0, 0), () => { _pathOpen = false; _dirty = true; }, 80);
             ((RectTransform)x.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-70, -20), new Vector2(120, 120));
-            var cl = UIKit.Label("CLOSE", _path, "CLOSE", 40, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleCenter, false);
-            cl.rectTransform.Place(new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-130, -230), new Vector2(200, 50));
-            cl.rectTransform.localRotation = Quaternion.Euler(0, 0, 90);
             _path.gameObject.SetActive(false);
         }
 

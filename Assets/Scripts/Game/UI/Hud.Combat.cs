@@ -24,9 +24,10 @@ namespace LastTide.Game
         /// <summary>A word or a number floating up from a world point ("DODGED", "-9").</summary>
         public void Pop(Vector3 world, string text, Color color)
         {
-            var rt = UIKit.Rect("Pop", _worldLayer).Place(Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(260, 60));
+            var rt = UIKit.Rect("Pop", _worldLayer).Place(Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(340, 90));
             var g = rt.gameObject.AddComponent<CanvasGroup>();
-            var t = UIKit.Outlined(UIKit.Label("Text", rt, text, 42, color, TextAnchor.MiddleCenter), 2.5f);
+            var t = UIKit.Outlined(UIKit.Label("Text", rt, text, 58, color, TextAnchor.MiddleCenter), 4f);
+            t.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(0, -5);
             t.rectTransform.Fill();
             _pops.Add(new PopUp { Rt = rt, World = world, Life = 0.9f, Group = g });
         }

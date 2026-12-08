@@ -108,12 +108,23 @@ namespace LastTide.Game
             var badge = UIKit.Button("Level", safe, null, new Color(0.1f, 0.12f, 0.12f, 0.85f), () => OpenHelp(2));
             badge.GetComponent<Image>().sprite = UIKit.Circle; badge.GetComponent<Image>().type = Image.Type.Simple;
             ((RectTransform)badge.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(36, -22), new Vector2(96, 96));
+            // The castaway's own face in the badge (cut from the key art for the coach), the level on a tab under it.
+            var face = Hud.CoachSprite("castaway");
+            if (face != null)
+            {
+                var mask = UIKit.Img("Mask", badge.transform, UIKit.Circle, Color.white); mask.rectTransform.Fill(5);
+                mask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+                var fi = UIKit.Img("Face", mask.transform, face, Color.white); fi.preserveAspect = true; fi.rectTransform.Fill(-6);
+            }
             var bring = UIKit.Img("Ring", badge.transform, UIKit.RingSprite, new Color(1f, 0.8f, 0.3f, 0.95f)); bring.rectTransform.Fill(2);
-            _levelBadge = UIKit.Outlined(UIKit.Label("N", badge.transform, "1", 40, Color.white, TextAnchor.MiddleCenter), 1.5f);
-            _levelBadge.rectTransform.Fill(); _levelBadge.rectTransform.offsetMin = new Vector2(8, 34); _levelBadge.rectTransform.offsetMax = new Vector2(-8, -10);
-            var lv = UIKit.Label("Lv", badge.transform, "LVL", 18, UIKit.Amber, TextAnchor.LowerCenter);
-            lv.rectTransform.anchorMin = new Vector2(0, 0); lv.rectTransform.anchorMax = new Vector2(1, 0); lv.rectTransform.pivot = new Vector2(0.5f, 0);
-            lv.rectTransform.anchoredPosition = new Vector2(0, 12); lv.rectTransform.sizeDelta = new Vector2(-30, 22);
+            var tab = UIKit.Img("LvTab", badge.transform, UIKit.Round, new Color(0.62f, 0.42f, 0.1f, 1f));
+            tab.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(face != null ? 74 : 60, 34));
+            _levelBadge = UIKit.Outlined(UIKit.Label("N", tab.transform, "1", 26, Color.white, TextAnchor.MiddleCenter), 1.2f);
+            _levelBadge.rectTransform.Fill();
+            // A dark backing so the name and meters read on bright sand.
+            var plate = UIKit.Img("Meter plate", safe, UIKit.Round, new Color(0.04f, 0.06f, 0.06f, 0.5f));
+            plate.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(126, -14), new Vector2(456, 140));
+            plate.transform.SetSiblingIndex(badge.transform.GetSiblingIndex());
             var box = UIKit.Rect("Meters", safe).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(146, -20), new Vector2(420, 140));
             var name = UIKit.Outlined(UIKit.Label("Name", box, "Castaway", 36, Color.white, TextAnchor.MiddleLeft, false), 1.5f);
             name.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(300, 52));
@@ -125,7 +136,7 @@ namespace LastTide.Game
             _healthText = UIKit.Label("N", hb.transform, "100", 34, Color.white, TextAnchor.MiddleRight, false);
             _healthText.rectTransform.Fill(); _healthText.rectTransform.offsetMax = new Vector2(-10, 0);
             var bar = UIKit.Img("Bar", box, null, new Color(0, 0, 0, 0.45f));
-            bar.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -56), new Vector2(400, 12));
+            bar.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -56), new Vector2(400, 16));
             _healthFill = UIKit.Img("Fill", bar.transform, null, new Color(0.35f, 0.85f, 0.3f));
             _healthFill.rectTransform.anchorMin = Vector2.zero; _healthFill.rectTransform.anchorMax = Vector2.one;
             _healthFill.rectTransform.offsetMin = _healthFill.rectTransform.offsetMax = Vector2.zero;
@@ -162,7 +173,7 @@ namespace LastTide.Game
             var ic = UIKit.Img("Icon", r, UIKit.Symbol(icon), c);
             ic.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(40, 40));
             var bg = UIKit.Img("Back", r, null, new Color(0, 0, 0, 0.45f));
-            bg.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(48, 0), new Vector2(140, 12));
+            bg.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(48, 0), new Vector2(140, 14));
             fill = UIKit.Img("Fill", bg.transform, null, c);
             fill.rectTransform.anchorMin = Vector2.zero; fill.rectTransform.anchorMax = Vector2.one;
             fill.rectTransform.offsetMin = fill.rectTransform.offsetMax = Vector2.zero;
@@ -382,7 +393,7 @@ namespace LastTide.Game
             _xpRing.rectTransform.anchorMax = new Vector2(s.Xp01, 1);
             _coinsIsland.text = s.State.coins.ToString();
             if (_playerName != null) _playerName.text = s.DisplayName;
-            if (_levelBadge != null) _levelBadge.text = s.State.level.ToString();
+            if (_levelBadge != null) _levelBadge.text = "LV " + s.State.level;
         }
 
         // ------------------------------------------------------------------ joystick
@@ -641,9 +652,12 @@ namespace LastTide.Game
 
         public void Damage(Vector3 world, int n)
         {
-            var rt = UIKit.Rect("Damage", _worldLayer).Place(Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(160, 60));
+            // Big, gold and heavily outlined: the old 44-unit numbers were lost on the sand. Bigger hits print bigger.
+            int size = Mathf.RoundToInt(Mathf.Lerp(64, 84, Mathf.Clamp01((n - 8) / 30f)));
+            var rt = UIKit.Rect("Damage", _worldLayer).Place(Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(240, 100));
             var g = rt.gameObject.AddComponent<CanvasGroup>();
-            var t = UIKit.Outlined(UIKit.Label("Text", rt, n.ToString(), 44, new Color(1f, 0.9f, 0.4f), TextAnchor.MiddleCenter), 2.5f);
+            var t = UIKit.Outlined(UIKit.Label("Text", rt, n.ToString(), size, new Color(1f, 0.86f, 0.3f), TextAnchor.MiddleCenter), 4f);
+            t.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(0, -6);
             t.rectTransform.Fill();
             _pops.Add(new PopUp { Rt = rt, World = world + Random.insideUnitSphere * 0.3f, Life = 0.8f, Group = g });
         }
@@ -661,7 +675,7 @@ namespace LastTide.Game
                 var c = ToCanvas(p.World);
                 p.Rt.anchoredPosition = (Vector2)c + Vector2.up * (t * 120);
                 p.Group.alpha = t < 0.15f ? t / 0.15f : t > 0.7f ? (1 - t) / 0.3f : 1;
-                p.Rt.localScale = Vector3.one * (t < 0.12f ? Mathf.Lerp(0.6f, 1.1f, t / 0.12f) : 1);
+                p.Rt.localScale = Vector3.one * (t < 0.1f ? Mathf.Lerp(0.5f, 1.35f, t / 0.1f) : t < 0.22f ? Mathf.Lerp(1.35f, 1f, (t - 0.1f) / 0.12f) : 1);   // punch in, settle
             }
         }
 

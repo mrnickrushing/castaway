@@ -322,7 +322,7 @@ namespace LastTide.Game
             var img = rt.gameObject.AddComponent<Image>();
             img.sprite = sprite;
             img.color = color;
-            if (sprite == Round) img.type = Image.Type.Sliced;
+            if (sprite == Round || (sprite != null && sprite.border.sqrMagnitude > 0)) img.type = Image.Type.Sliced;
             img.raycastTarget = false;
             return img;
         }
@@ -417,14 +417,66 @@ namespace LastTide.Game
             return t;
         }
 
+        // ------------------------------------------------------------------ Last Tide's own kit (Tools/art/ui_kit.py)
+
+        static readonly System.Collections.Generic.Dictionary<string, Sprite> _kit = new System.Collections.Generic.Dictionary<string, Sprite>();
+
+        /// <summary>A sprite of the interface kit (canvas, frame, button, close, card), or null if it isn't there.</summary>
+        public static Sprite Kit(string id)
+        {
+            if (!_kit.TryGetValue(id, out var sp)) _kit[id] = sp = Resources.Load<Sprite>("UI/Kit/" + id);
+            return sp;
+        }
+
+        /// <summary>Dresses a full-screen panel: tarred sailcloth inside a driftwood frame with brass corners. The
+        /// panel keeps its own transparency (a dimmed overlay stays see-through).</summary>
+        public static void Sheet(RectTransform panel)
+        {
+            var img = panel.GetComponent<Image>();
+            var canvas = Kit("canvas");
+            if (img != null && canvas != null)
+            {
+                float a = img.color.a;
+                img.sprite = canvas; img.type = Image.Type.Tiled; img.pixelsPerUnitMultiplier = 1.4f;
+                img.color = new Color(1, 1, 1, a);
+            }
+            var frame = Kit("frame");
+            if (frame != null)
+            {
+                var f = Img("Frame", panel, frame, Color.white);
+                f.type = Image.Type.Sliced; f.fillCenter = false; f.raycastTarget = false;
+                f.rectTransform.Fill();
+                f.transform.SetAsFirstSibling();
+            }
+        }
+
+        /// <summary>An inner card (a tile, a row): darker canvas with a thin brass edge, tinted by <paramref name="tint"/>.</summary>
+        public static Image Card(string name, Transform parent, Color tint)
+        {
+            var sp = Kit("card");
+            var img = Img(name, parent, sp ?? Round, tint);
+            return img;
+        }
+
         public static Button Button(string name, Transform parent, string text, Color color, System.Action onClick, int size = 34)
         {
-            var img = Img(name, parent, Round, color);
+            // Every panel's close is the same round brass X (it was an "X" here, an "X" and a sideways CLOSE there).
+            if (name == "Close" && text == "X" && Kit("close") != null)
+            {
+                var ci = Img(name, parent, Kit("close"), Color.white);
+                ci.raycastTarget = true; ci.preserveAspect = true;
+                var cb = ci.gameObject.AddComponent<Button>();
+                var cc = cb.colors; cc.pressedColor = new Color(0.8f, 0.8f, 0.8f); cb.colors = cc;
+                cb.onClick.AddListener(() => { Sfx.Play("click"); onClick(); });
+                return cb;
+            }
+            var kitButton = color.a > 0.01f ? Kit("button") : null;
+            var img = Img(name, parent, kitButton ?? Round, color);
             img.raycastTarget = true;
             var b = img.gameObject.AddComponent<Button>();
             var colors = b.colors;
             colors.pressedColor = new Color(0.8f, 0.8f, 0.8f);
-            colors.disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.7f);
+            colors.disabledColor = new Color(0.38f, 0.38f, 0.38f, 0.5f);   // clearly off (it read as nearly on)
             b.colors = colors;
             b.onClick.AddListener(() => { Sfx.Play("click"); onClick(); });
             if (!string.IsNullOrEmpty(text))
