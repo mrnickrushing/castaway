@@ -74,7 +74,7 @@ namespace LastTide.EditorTools
             mi.meshCompression = ModelImporterMeshCompression.Medium;
             mi.importNormals = ModelImporterNormals.Import;
             mi.importTangents = ModelImporterTangents.CalculateMikk;
-            // The pets (Season.Pets) are flat-shaded low-poly: smooth them so they sit beside the scans (Pet.Coat).
+            // The pets (Season.Pets, realistic meshes on the Quaternius skeletons, Tools/art/pets.py): smooth normals.
             if (assetPath.StartsWith(Models + "People/") && (file == "shiba" || file == "husky" || file == "fox" || file == "wolf"))
             {
                 mi.importNormals = ModelImporterNormals.Calculate;

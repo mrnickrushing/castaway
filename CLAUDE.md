@@ -200,8 +200,11 @@ setting only.
   finish (their maps aren't metallic/roughness). The iron veins are a Sketchfab ore scan; gulls (`World/Gulls.cs`, a
   rigged low-poly gull whose wings `CreatureArt.Wings` beats) circle each island's shore.
 - Scans import Z-up with a -90° X rotation on their root: turn them with `Quaternion.Euler(0, yaw, 0) * t.rotation`,
-  never by assigning a fresh rotation (that lays every fern, table and cliff on its side). The pets stay Quaternius: no realistic dog
-  on Sketchfab has walk and run clips.
+  never by assigning a fresh rotation (that lays every fern, table and cliff on its side). The pets (shiba, husky, fox, wolf) are realistic:
+  `Tools/art/pets.py` (Higgsfield side-view concept, Tripo 3D, ~19 credits each) then `Tools/blender/pet_rebind.py`
+  skins the mesh onto the pet's Quaternius skeleton (rest pose warped to the new body's landmarks; bone heat, or a voxel
+  remesh proxy's weights when heat fails), so every Quaternius clip still plays. The originals are kept in
+  `art-src/pets/<id>_quaternius.fbx`; rebinding always starts from them.
 - Camera (`App/CameraRig.cs`): pinch or the mouse wheel zooms 6-32 m; the pitch flattens from 52° (17 m and out) to 30°
   close up; where a hill or crest would come between them the camera swings up over it (`CameraRig.Clear` samples
   the sight line), quickly up and slowly back. Zoomed in (under 13 m) with a foe within 7 m (or locked), it aims 40% of
@@ -260,7 +263,7 @@ setting only.
   the sun's path (`Water.shader`). Foliage (`Shaders/Foliage.shader`, made by `ModelRegistry.Foliage`): palms, the
   scans' cut-out leaf slots (never the cast: their cut-out slots are whole bodies) and the grass are lit on both faces
   with light through the leaf and sway in the wind (the shadow and depth passes sway too); alpha coverage is kept in
-  the small mipmaps. The pets are smoothed on import and drawn in the vertex-lit shader's fur mode (`Pet.Coat`).
+  the small mipmaps. The pets are realistic textured meshes on their Quaternius skeletons (`Tools/art/pets.py`).
   `island_tree_02_far` keeps a third of the leaf cards whole, grown 1.5x (`Tools/blender/lod.py ... --cards leaves 0.3
   1.5`; a plain collapse decimation melts flat cards and left the far trees bare). Fire (`Flames`): an upward cone of
   stretched additive licks; `LastTide/Additive` has `_Boost` because particle colours clamp at 1.

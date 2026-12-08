@@ -30,9 +30,8 @@ namespace LastTide.Game
         }
 
         /// <summary>
-        /// The free animals are low-poly and flat-shaded, which looked like painted plastic next to the scanned
-        /// castaway: their normals are smoothed on import (`Editor/ArtImport.cs`) and they're drawn with the
-        /// vertex-lit shader's fur mode (wrapped light, a soft sheen at the silhouette).
+        /// The pets are realistic textured meshes (URP Lit through their `_albedo`); a vertex-coloured stand-in
+        /// (no albedo) is drawn with the vertex-lit shader's fur mode (wrapped light, a soft sheen at the silhouette).
         /// </summary>
         public static void Coat(GameObject art)
         {
