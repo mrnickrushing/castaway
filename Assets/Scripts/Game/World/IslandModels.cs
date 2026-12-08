@@ -316,6 +316,7 @@ namespace LastTide.Game
                     var light = new GameObject("Glow").AddComponent<Light>();
                     light.type = LightType.Point; light.range = 4; light.intensity = 1.2f; light.color = new Color(1f, 0.8f, 0.45f);
                     light.transform.SetParent(holder.transform, false); light.transform.localPosition = new Vector3(0.22f, top.y + 0.25f, -0.2f);
+                    Flicker.On(light);
                 }
             }
             return holder;

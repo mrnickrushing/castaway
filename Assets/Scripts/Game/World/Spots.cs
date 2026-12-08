@@ -242,6 +242,11 @@ namespace LastTide.Game
                     _shake = 0.35f;
                     var tool = Content.Nodes[NodeKind].Needs; // by what it takes: the iron vein rings like the boulder
                     Sfx.Play(tool == ToolUse.Chop ? "chop" : tool == ToolUse.Mine ? "mine" : NodeKind == "spring" ? "drink" : "gather", Pos);
+                    // Wood chips fly off a chopped trunk, sparks off struck rock and ore, a little dust from the rest.
+                    var hitAt = Pos + Vector3.up * (tool == ToolUse.Chop ? 1.1f : 0.6f);
+                    if (tool == ToolUse.Chop) { BuildFx.Chips(hitAt, 7); if (NodeKind != "hull") BuildFx.Leaves(Pos + Vector3.up * (NodeKind == "palm" ? 6.5f : 5f)); }
+                    else if (tool == ToolUse.Mine) { BuildFx.Sparks(hitAt, 6); BuildFx.Chips(hitAt, 4); }
+                    else if (NodeKind != "spring") BuildFx.Dust(Pos, 0.6f, 6);
                 }
                 Refresh();
             }
@@ -352,12 +357,14 @@ namespace LastTide.Game
                 s._flames = Flames.Create(go.transform, new Vector3(0, 0.1f, 0));
                 s._smoke = Fx.Create(FxKind.Chimney, go.transform, new Vector3(0, 1.4f, 0));
                 Fx.SetRate(s._smoke, 3);
+                s._flies = Fx.Create(FxKind.Fireflies, go.transform, new Vector3(0, 1.3f, 0));
             }
             s.Sync(true);
             return s;
         }
 
         float _obstacle;
+        ParticleSystem _flies;
         /// <summary>Ground the structure takes, built or not yet (kept clear for building pieces).</summary>
         public float Footprint { get { return _obstacle > 0 ? _obstacle : 1.5f; } }
         bool _wasBuilt;
@@ -528,6 +535,7 @@ namespace LastTide.Game
                 float night = DayNight.Instance != null ? DayNight.Instance.Night : 0;
                 _fire.intensity = (2.2f + Mathf.PerlinNoise(Time.time * 6, 0) * 1.2f) * (1 + night * 2.2f);
                 _fire.range = 9 + night * 5;
+                if (_flies != null) Fx.SetRate(_flies, night > 0.5f ? 14 * night : 0);   // fireflies come out round the fire after dark
             }
             base.LateUpdate();
         }
@@ -966,7 +974,7 @@ namespace LastTide.Game
             s._art = CharacterArt.TryCreate("shiba", go.transform);
             // Sized like the Biscuit who follows you (the free model comes in at 3.6 m tall).
             var def = Season.Pet("biscuit");
-            if (s._art != null) Pet.FitHeight(s._art.gameObject, def != null ? def.Height : 0.55f);
+            if (s._art != null) { Pet.FitHeight(s._art.gameObject, def != null ? def.Height : 0.55f); Pet.Coat(s._art.gameObject); }
             s.MakeRing(1.6f);
             return s;
         }

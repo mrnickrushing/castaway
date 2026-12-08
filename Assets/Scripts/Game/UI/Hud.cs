@@ -647,7 +647,35 @@ namespace LastTide.Game
             t.rectTransform.Fill(); t.rectTransform.offsetMin = new Vector2(112, 0);
             var world = Player.Instance.transform.position + Vector3.up * 2.4f;
             _pops.Add(new PopUp { Rt = rt, World = world, Age = -_popStagger, Life = 1.4f, Group = g });
+            if (n > 0 && Content.Item(id) != null && !Content.IsPerk(id)) StartCoroutine(FlyToBag(id, world, _popStagger));
             _popStagger += 0.25f;
+        }
+
+        /// <summary>What was picked up arcs from the castaway into the BAG button, which bumps as it lands.</summary>
+        System.Collections.IEnumerator FlyToBag(string id, Vector3 world, float delay)
+        {
+            var bag = _islandUi != null ? _islandUi.Find("BAG") as RectTransform : null;
+            if (bag == null || !bag.gameObject.activeInHierarchy) yield break;
+            if (delay > 0) yield return new WaitForSeconds(delay + 0.15f);
+            var rt = UIKit.Rect("Fly", _worldLayer).Place(Vector2.zero, new Vector2(0.5f, 0.5f), ToCanvas(world), new Vector2(72, 72));
+            UIKit.ItemIcon(rt, id, 72, false);
+            Vector3 from = rt.position, to = bag.position;
+            var lift = (Vector3)(Vector2.up * Vector3.Distance(from, to) * 0.35f);
+            for (float t = 0; t < 1; t += Time.unscaledDeltaTime / 0.55f)
+            {
+                if (rt == null || bag == null) yield break;
+                float e = t * t * (3 - 2 * t);
+                rt.position = Vector3.Lerp(from, to, e) + lift * (4 * e * (1 - e));
+                rt.localScale = Vector3.one * Mathf.Lerp(1f, 0.45f, e);
+                yield return null;
+            }
+            if (rt != null) Destroy(rt.gameObject);
+            for (float t = 0; t < 1 && bag != null; t += Time.unscaledDeltaTime / 0.25f)
+            {
+                bag.localScale = Vector3.one * (1 + 0.18f * Mathf.Sin(t * Mathf.PI)) * _hudK;
+                yield return null;
+            }
+            if (bag != null) bag.localScale = Vector3.one * _hudK;
         }
 
         public void Damage(Vector3 world, int n)

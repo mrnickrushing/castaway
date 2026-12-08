@@ -170,6 +170,7 @@ namespace LastTide.Game
             decor.ToObject("Undergrowth", world, false);
             var grass = GrassField.Build(world, 1.6f * FrameBudget.GrassScale, 7);
             Gulls.Create(world, 7, 11);
+            BeachCrabs.Create(world, 6, 13);
             if (grass != null)
                 foreach (var piece in G.Session.State.pieces)
                 {
@@ -239,6 +240,7 @@ namespace LastTide.Game
             Undergrowth(world, 600);
             GrassField.Build(world, (loc.Biome == Biome.Grove ? 2f : 1.2f) * FrameBudget.GrassScale, loc.Id.GetHashCode());
             Gulls.Create(world, loc.Biome == Biome.Cave ? 3 : 5, loc.Id.GetHashCode());
+            BeachCrabs.Create(world, loc.Biome == Biome.Cave ? 2 : 5, loc.Id.GetHashCode() ^ 0x5eed);
 
             var dens = new GameObject("Dens").AddComponent<Dens>();
             dens.transform.SetParent(world, false);
@@ -491,6 +493,7 @@ namespace LastTide.Game
                     var fire = Flames.Create(go.transform, new Vector3(0, 0.1f, 0));
                     var l = new GameObject("Fire").AddComponent<Light>(); l.type = LightType.Point; l.range = 10; l.intensity = 2.5f; l.color = new Color(1f, 0.6f, 0.25f);
                     l.transform.SetParent(go.transform, false); l.transform.localPosition = Vector3.up * 1.2f;
+                    Flicker.On(l);
                     Obstacles.Add(at, 1.2f);
                     break;
                 }

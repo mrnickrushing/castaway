@@ -448,6 +448,7 @@ namespace LastTide.Game
                 l.type = LightType.Point; l.range = p.id == "torch" ? 7 : 5; l.intensity = 1.6f; l.color = new Color(1f, 0.62f, 0.3f);
                 l.transform.SetParent(go.transform, false);
                 l.transform.localPosition = new Vector3(0, p.id == "torch" ? 2.1f : 0.8f, p.id == "furnace" ? 1.2f : 0);
+                Flicker.On(l);
                 if (p.id == "torch") Flames.Create(go.transform, new Vector3(0, 1.9f, 0)).transform.localScale = Vector3.one * 0.35f;
             }
             if (v.Active) v.MakeRing(d.Kind == PieceKind.Object ? 1.7f : 2f);

@@ -11,6 +11,7 @@ Shader "LastTide/VertexLit"
         _DetailScale ("Detail Scale", Float) = 0
         _DetailStrength ("Detail Strength", Range(0,1)) = 0
         _KitSurface ("Ignore uv2 surface (kit models)", Float) = 0
+        _Fur ("Soft fur sheen (pets)", Float) = 0
     }
 
     // ------------------------------------------------------------------ URP (Universal Render Pipeline)
@@ -27,6 +28,7 @@ Shader "LastTide/VertexLit"
             float _DetailScale;
             float _DetailStrength;
             float _KitSurface;  // 1 = the mesh has no surface channel (free kit models): matte, no detail
+            float _Fur;         // 1 = a coat: soft wrapped light and a fuzzy sheen at the silhouette (the pets)
         CBUFFER_END
         float _NightGlow;
         float4 _GlowColor;
@@ -146,6 +148,17 @@ Shader "LastTide/VertexLit"
                 s.occlusion = occlusion;
                 s.alpha = 1;
                 s.emission = glow * _NightGlow * _GlowColor.rgb * (0.6 + albedo);
+                if (_Fur > 0.5)
+                {
+                    // A coat scatters light: the side away from the sun isn't black, and the edges glow softly
+                    // (light catching the hair tips), which reads as fur rather than painted plastic.
+                    Light sun = GetMainLight();
+                    float nv = saturate(dot(normalWS, inputData.viewDirectionWS));
+                    float rim = pow(1 - nv, 2.5);
+                    float wrap = saturate((dot(normalWS, sun.direction) + 0.6) / 1.6);
+                    s.emission += albedo * (sun.color * (rim * 0.45 + wrap * 0.12) + inputData.bakedGI * rim * 0.6);
+                    s.smoothness = 0.18;
+                }
 
                 half4 c = UniversalFragmentPBR(inputData, s);
                 c.rgb = MixFog(c.rgb, inputData.fogCoord);
