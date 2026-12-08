@@ -74,10 +74,15 @@ namespace LastTide.Game
             var sring = UIKit.Img("Ring", srt, UIKit.RingSprite, new Color(1f, 0.8f, 0.3f, 0.9f)); sring.rectTransform.Fill(2);
             var si = UIKit.Img("I", srt, UIKit.Symbol("season"), Color.white); si.rectTransform.Fill(18);
             _seasonBadge = Badge(srt);
-            var gift = UIKit.Button("Gift", safe, null, new Color(0, 0, 0, 0), OpenOffers);
+            // The trading post: the painted treasure chest on a round backing like the season button's.
+            var gift = UIKit.Button("Gift", safe, null, new Color(0.08f, 0.1f, 0.1f, 0.6f), OpenOffers);
+            gift.GetComponent<Image>().sprite = UIKit.Circle; gift.GetComponent<Image>().type = Image.Type.Simple;
             _later.Add(srt.gameObject); _later.Add(gift.gameObject);
-            ((RectTransform)gift.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-330, -20), new Vector2(80, 80));
-            var gi = UIKit.Img("I", gift.transform, UIKit.Symbol("gift"), Color.white); gi.rectTransform.Fill(8);
+            ((RectTransform)gift.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-330, -24), new Vector2(84, 84));
+            var gring = UIKit.Img("Ring", gift.transform, UIKit.RingSprite, new Color(1f, 0.8f, 0.3f, 0.9f)); gring.rectTransform.Fill(2);
+            var chest = UIKit.ItemArt("gold_chest");
+            var gi = UIKit.Img("I", gift.transform, chest ?? UIKit.Symbol("gift"), chest != null ? Color.white : new Color(1f, 0.85f, 0.4f));
+            gi.preserveAspect = true; gi.rectTransform.Fill(chest != null ? 10 : 18);
             var gear = UIKit.Button("Settings", safe, null, new Color(0, 0, 0, 0), () => OpenHelp(2));
             ((RectTransform)gear.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-330, -110), new Vector2(80, 80));
             var ge = UIKit.Img("I", gear.transform, UIKit.Symbol("gear"), Color.white); ge.rectTransform.Fill(8);

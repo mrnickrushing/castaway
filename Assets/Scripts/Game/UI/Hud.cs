@@ -219,6 +219,29 @@ namespace LastTide.Game
             _levelUp.gameObject.SetActive(false);
         }
 
+        float _calmFor;
+
+        /// <summary>Nothing open, no card, no foe near: a moment the player can take a reward card.</summary>
+        bool Calm
+        {
+            get
+            {
+                if (Blocking || _confirm != null || _nameDlg != null || _helpOpen || _shopOpen || _offersOpen || _radioOpen
+                    || _pathOpen || _seasonOpen || _bpOpen || InvOpen || _building || MapOpen || _tutShown != Tut.Done) return false;
+                var p = Player.Instance;
+                return p != null && Enemy.Nearest(p.transform.position, 14f) == null;
+            }
+        }
+
+        /// <summary>Level rewards used to wait behind the LEVEL UP! pill (players let six pile up): the card now opens
+        /// by itself after two calm seconds. The pill stays for anything left while it's busy.</summary>
+        void AutoLevelUp()
+        {
+            if (G.Session.LevelRewardsWaiting == 0 || !Calm) { _calmFor = 0; return; }
+            _calmFor += Time.unscaledDeltaTime;
+            if (_calmFor > 2f) { _calmFor = 0; ClaimLevelUp(); }
+        }
+
         void ClaimLevelUp()
         {
             var got = G.Session.ClaimLevelRewards();
@@ -250,6 +273,20 @@ namespace LastTide.Game
             return ch.Title;
         }
 
+        /// <summary>"Wood 4/6 · Stone 0/5": what a build still needs against what the pack holds, done ones green.</summary>
+        static string Tally(Session s, List<ItemCount> left)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var it in left)
+            {
+                if (sb.Length > 0) sb.Append("  <color=#FFFFFF66>\u00B7</color>  ");
+                int have = Mathf.Min(s.Count(it.id), it.n);
+                sb.Append(have >= it.n ? "<color=#8FE3A8>" : "<color=#FFE6A8>").Append(Content.Items[it.id].Name).Append(' ')
+                  .Append(have).Append('/').Append(it.n).Append("</color>");
+            }
+            return sb.ToString();
+        }
+
         void UpdateQuest()
         {
             var s = G.Session;
@@ -268,7 +305,7 @@ namespace LastTide.Game
                     // Crafted materials say so: "craft 2 Rope", and where (CRAFT anywhere, or at the workbench).
                     if (short_ > 0 && recipe != null && !GuideArrow.Gatherable(it.id))
                         need = "  <size=24><color=#8FE3A8>craft " + short_ + " " + name + (recipe.Station == "hand" ? " (CRAFT)" : " at the " + Session.StationName(recipe.Station).ToLower()) + "</color></size>";
-                    else need = "  <size=24><color=#8FE3A8>need " + it.n + " " + name + "</color></size>";
+                    else need = "  <size=24>" + Tally(s, r) + "</size>";
                 }
             }
             if (q.Signal != null)
@@ -300,8 +337,10 @@ namespace LastTide.Game
                 float t = Mathf.Clamp01(_questFlash / 1.6f);
                 _questBack.color = Color.Lerp(new Color(0.08f, 0.1f, 0.1f, 0.85f), new Color(0.2f, 0.55f, 0.18f, 0.95f), t);
                 _questTitle.text = t > 0.3f ? "Done!" : ChapterTitle();
+                float pop = t > 0.78f ? (1 - t) / 0.22f : 0;   // a quick swell as the step completes
+                _questCard.localScale = Vector3.one * (1 + 0.07f * Mathf.Sin(pop * Mathf.PI));
             }
-            else { _questBack.color = new Color(0.08f, 0.1f, 0.1f, 0.85f); _questTitle.text = ChapterTitle(); }
+            else { _questBack.color = new Color(0.08f, 0.1f, 0.1f, 0.85f); _questTitle.text = ChapterTitle(); _questCard.localScale = Vector3.one; }
             _levelUp.gameObject.SetActive(s.LevelRewardsWaiting > 0 && !MapOpen);
             _levelUpText.text = s.LevelRewardsWaiting > 1 ? "LEVEL UP!  x" + s.LevelRewardsWaiting : "LEVEL UP!";  // one tap takes them all
             if (_levelUp.gameObject.activeSelf) _levelUp.GetChild(1).localScale = Vector3.one * (1 + 0.08f * Mathf.Sin(Time.time * 6));
@@ -454,6 +493,7 @@ namespace LastTide.Game
             SetMeter(_foodFill, _foodText, s.State.hunger);
             SetMeter(_waterFill, _waterText, s.State.thirst);
             UpdateQuest();
+            AutoLevelUp();
             UpdateLevel();
             UpdateMap();
             UpdateRadio();
@@ -520,11 +560,12 @@ namespace LastTide.Game
                     bool site = sp is SiteSpot;
                     float d = Vector3.Distance(sp.Pos, p.transform.position);
                     bool plan = sp is NodeSpot ns && ns.NodeKind == "plan";   // the plan calls from a little way off
-                    bool show = sp == p.Current || ((site ? d < 16f : plan && d < 12f) && sp.Label != null && sp.Detail != null);
+                    bool first = sp is NodeSpot hs && hs.NodeKind == "hatchet_pickup";   // named from afar, over its beacon
+                    bool show = sp == p.Current || ((site ? d < 16f : plan && d < 12f) && sp.Label != null && sp.Detail != null) || (first && d < 22f);
                     if (!show) continue;
-                    string label = sp.Label, detail = sp.Detail;
+                    string label = first && sp != p.Current ? sp.Label?.ToUpper() : sp.Label, detail = sp.Detail;
                     if (label == null && detail == null) continue;
-                    var c = ToCanvas(sp.Pos + Vector3.up * (site ? 3.4f : 2.6f));
+                    var c = ToCanvas(sp.Pos + Vector3.up * (site || first ? 3.4f : 2.6f));
                     if (c.z < 0) continue;
                     var t = LabelAt(used++);
                     t.text = detail == null ? label : "<size=34>" + label + "</size>\n<size=26>" + detail + "</size>";

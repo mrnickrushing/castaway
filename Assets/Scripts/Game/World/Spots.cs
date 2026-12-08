@@ -49,6 +49,10 @@ namespace LastTide.Game
             float d = pl != null ? Vector3.Distance(pl.transform.position, Pos) : 0;
             if (on && d > (this is SiteSpot ? 30f : 12f)) on = false; // far away: no ring (and no cost)
             if (on && Blocked && d > Radius + 3f) on = false; // can't use it yet: only show up close
+            // The very first step: only the hatchet's ring shows, so the first thing seen is where to go (others still
+            // light up underfoot).
+            if (on && G.Session != null && G.Session.CurrentQuest != null && G.Session.CurrentQuest.Id == "hatchet"
+                && Kind != "hatchet_pickup" && d > Radius + 0.5f) on = false;
             if (_ring.gameObject.activeSelf != on) _ring.gameObject.SetActive(on);
             if (on)
             {
@@ -88,7 +92,8 @@ namespace LastTide.Game
             s.MakeRing(ring);
             s.Footprint = Mathf.Max(obstacle, 0.5f);
             if (obstacle > 0) Obstacles.Add(pos, obstacle, s);
-            if (kind == "palm")
+            if (kind == "palm") s._stump = ScanStump(go.transform, key);
+            if (kind == "palm" && s._stump == null)
             {
                 var mb = new MeshBuilder { Surf = SurfaceKind.Bark };
                 mb.Cylinder(Vector3.zero, new Vector3(0, 0.45f, 0), 0.36f, 0.33f, 7, Tropic.PalmBark);
@@ -98,6 +103,28 @@ namespace LastTide.Game
                 s._stump.SetActive(false);
             }
             return s;
+        }
+
+        /// <summary>The scanned stump a felled palm leaves (Poly Haven tree_stump_01), sized to the trunk and sunk a
+        /// little so its roots meet the ground; null without the scan (the built one is used then).</summary>
+        static GameObject ScanStump(Transform parent, string key)
+        {
+            var go = ModelRegistry.Spawn(ModelRegistry.Scan, "tree_stump_01", parent);
+            if (go == null) return null;
+            go.name = "Stump";
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.Euler(0, Noise2.Hash(key.GetHashCode(), 11) * 360f, 0) * go.transform.localRotation;
+            var rs = go.GetComponentsInChildren<Renderer>();
+            if (rs.Length > 0)
+            {
+                var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                float k = 0.95f / Mathf.Max(0.01f, Mathf.Max(b.size.x, b.size.z));
+                go.transform.localScale *= k;
+                b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                go.transform.position += Vector3.up * (parent.position.y - b.min.y - 0.08f);
+            }
+            go.SetActive(false);
+            return go;
         }
 
         /// <summary>Drop-in art for a node kind (Resources/Models/Trees/palm...), turned and sized a little at random.</summary>
@@ -183,7 +210,14 @@ namespace LastTide.Game
         /// <summary>One of the island's own things: its material's node, or the plan at its landmark.</summary>
         public bool IslandOwn { get { return NodeKind == "plan" || Content.IslandOf(NodeKind) != null; } }
         // The island's own nodes are named (nobody knows a chalk seam from a rock the first time); the rest only say what's missing.
-        public override string Label { get { return IslandOwn ? (_timer > 0 ? null : Content.Nodes[NodeKind].Name) : Blocked ? G.Session.Blocked(NodeKind) : null; } }
+        public override string Label
+        {
+            get
+            {
+                if (IslandOwn || NodeKind == "hatchet_pickup") return _timer > 0 ? null : Content.Nodes[NodeKind].Name;   // the first thing anyone looks for
+                return Blocked ? G.Session.Blocked(NodeKind) : null;
+            }
+        }
         public override string Detail
         {
             get
