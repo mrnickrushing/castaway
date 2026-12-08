@@ -23,6 +23,7 @@ namespace LastTide.Game
         void BuildRadio()
         {
             _radio = UIKit.Img("Radio", _root, null, new Color(0.18f, 0.2f, 0.19f, 1f)).rectTransform;
+            UIKit.Sheet(_radio);
             _radio.Fill();
             _radio.GetComponent<Image>().raycastTarget = true;
             var left = UIKit.Img("Left", _radio, null, new Color(0.24f, 0.26f, 0.24f, 1)).rectTransform;
@@ -70,9 +71,6 @@ namespace LastTide.Game
 
             var close = UIKit.Button("Close", _radio, "X", new Color(0, 0, 0, 0), () => { _radioOpen = false; _dirty = true; }, 72);
             ((RectTransform)close.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-60, -30), new Vector2(110, 110));
-            var cl = UIKit.Label("CLOSE", _radio, "CLOSE", 40, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleCenter, false);
-            cl.rectTransform.Place(new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-115, -230), new Vector2(200, 50));
-            cl.rectTransform.localRotation = Quaternion.Euler(0, 0, 90);
             _radio.gameObject.SetActive(false);
         }
 

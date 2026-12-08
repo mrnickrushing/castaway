@@ -172,6 +172,22 @@ namespace LastTide.EditorTools
                 });
                 return;
             }
+            if (assetPath.StartsWith("Assets/Resources/UI/Kit/"))
+            {
+                // Last Tide's own interface kit (Tools/art/ui_kit.py): uncompressed sprites, 9-slice borders here.
+                var k = (TextureImporter)assetImporter;
+                k.textureType = TextureImporterType.Sprite;
+                k.spriteImportMode = SpriteImportMode.Single;
+                k.mipmapEnabled = false;
+                k.alphaIsTransparency = true;
+                k.textureCompression = TextureImporterCompression.Uncompressed;
+                k.filterMode = FilterMode.Bilinear;
+                string kn = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+                k.wrapMode = kn == "canvas" ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                float b = kn == "frame" ? 40 : kn == "button" ? 26 : kn == "card" ? 16 : 0;
+                k.spriteBorder = new Vector4(b, b, b, b);
+                return;
+            }
             if (!assetPath.StartsWith(Folder)) return;
             var ti = (TextureImporter)assetImporter;
             string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);

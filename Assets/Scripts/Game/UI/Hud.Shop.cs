@@ -16,6 +16,7 @@ namespace LastTide.Game
         void BuildShop()
         {
             _shop = UIKit.Img("Shop", _root, null, new Color(0.1f, 0.13f, 0.13f, 1f)).rectTransform;
+            UIKit.Sheet(_shop);
             _shop.Fill();
             _shop.GetComponent<Image>().raycastTarget = true;
             var title = UIKit.Label("Title", _shop, "SHOP", 64, UIKit.Sand, TextAnchor.UpperCenter);
@@ -54,7 +55,7 @@ namespace LastTide.Game
                 int c = i % cols, r = i / cols;
                 int inRow = Mathf.Min(cols, items.Count - r * cols);
                 float x0 = (cols - inRow) * step / 2; // centre a short last row
-                var card = UIKit.Img("Card", _shopGrid, UIKit.Round, new Color(0.22f, 0.26f, 0.25f, 1)).rectTransform;
+                var card = UIKit.Card("Card", _shopGrid, new Color(1.25f, 1.25f, 1.25f, 1)).rectTransform;
                 card.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0 + c * step, -r * 385), new Vector2(cw, 365));
                 if (p.Best)
                 {

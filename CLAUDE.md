@@ -243,6 +243,13 @@ setting only.
   The cloud save on Android is a Google Play Games saved game (`Platform/PlayCloud.cs` + `Plugins/Android/PlayCloud.java`,
   behind the same `CloudSave` calls as iCloud). It arrives after launch, so a game begun before it was seen is
   `CloudSave.Fresh` and never overwrites it: the player is asked.
+- UI kit (`Resources/UI/Kit`, painted by `Tools/art/ui_kit.py`, procedural and Last Tide's own): tarred sailcloth
+  (`canvas`, tiled), a driftwood frame with brass corners (`frame`, sliced), a worn greyscale `button` the game tints,
+  the round brass `close`, brass-edged `card`s. `UIKit.Sheet(panel)` dresses a full-screen panel (every panel calls
+  it after creating itself), `UIKit.Card` a tile, `UIKit.Button` uses the kit sprite and turns any "Close"/"X" into
+  the round close; import rules (borders, no mips) in `Editor/ArtImport.cs`. Disabled buttons grey out; USE/SPLIT/DROP
+  are off with nothing picked (`Hud.InvButtonStates`). The corner badge is the castaway's face (`Hud.CoachSprite`)
+  with a level tab, over a dark plate behind the name and meters.
 - Shaders in `Resources/Shaders` (`LastTide/VertexLit`, `Terrain`, `Water`, `Ring`, `Ghost`, `Additive`).
 
 ## Verify every change in the real Editor

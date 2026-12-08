@@ -23,6 +23,7 @@ namespace LastTide.Game
         void BuildBlueprints()
         {
             _bp = UIKit.Img("Blueprints", _root, null, new Color(0.2f, 0.22f, 0.2f, 1f)).rectTransform;
+            UIKit.Sheet(_bp);
             _bp.Fill();
             _bp.GetComponent<Image>().raycastTarget = true;
             var ic = UIKit.Img("Icon", _bp, UIKit.Symbol("craft"), new Color(0.9f, 0.9f, 0.85f));
@@ -34,9 +35,6 @@ namespace LastTide.Game
             _bpCard = UIKit.Rect("Card", _bp).Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-250, 0), new Vector2(720, 1000));
             var x = UIKit.Button("Close", _bp, "X", new Color(0, 0, 0, 0), () => { _bpOpen = false; _dirty = true; }, 80);
             ((RectTransform)x.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-70, -20), new Vector2(120, 120));
-            var cl = UIKit.Label("CLOSE", _bp, "CLOSE", 40, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleCenter, false);
-            cl.rectTransform.Place(new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-130, -230), new Vector2(200, 50));
-            cl.rectTransform.localRotation = Quaternion.Euler(0, 0, 90);
             _bp.gameObject.SetActive(false);
         }
 
@@ -86,7 +84,17 @@ namespace LastTide.Game
                 band.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(160, 72)); band.raycastTarget = false;
                 var nm = UIKit.Label("N", band.transform, Content.NameOf(r.Output), 22, can ? Color.white : new Color(1, 1, 1, 0.45f), TextAnchor.MiddleLeft, false);
                 nm.rectTransform.Fill(); nm.rectTransform.offsetMin = new Vector2(8, 2); nm.rectTransform.offsetMax = new Vector2(-4, -2);
-                if (!can) { foreach (var g in cell.GetComponentsInChildren<Image>()) if (g.name == "Icon") g.color = new Color(1, 1, 1, 0.35f); }
+                if (!can)
+                {
+                    foreach (var g in cell.GetComponentsInChildren<Image>()) if (g.name == "Icon") g.color = new Color(1, 1, 1, 0.35f);
+                    // A lock and the station level it needs, so a level-1 bench doesn't seem to offer iron tools.
+                    var pill = UIKit.Img("Lock", cell.transform, UIKit.Round, new Color(0.05f, 0.06f, 0.06f, 0.85f));
+                    pill.rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-6, -6), new Vector2(92, 40));
+                    var lk = UIKit.Img("L", pill.transform, UIKit.Symbol("lock"), UIKit.Amber);
+                    lk.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(8, 0), new Vector2(26, 26));
+                    var lt = UIKit.Label("T", pill.transform, "LV " + r.MinLevel, 22, UIKit.Amber, TextAnchor.MiddleRight, true);
+                    lt.rectTransform.Fill(); lt.rectTransform.offsetMax = new Vector2(-10, 0);
+                }
             }
             if (_bpSel == null || !Content.Recipes.ContainsKey(_bpSel)) return;
             BlueprintCard(Content.Recipes[_bpSel]);

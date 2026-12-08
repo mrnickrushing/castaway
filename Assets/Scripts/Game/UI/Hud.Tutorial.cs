@@ -101,7 +101,7 @@ namespace LastTide.Game
             _tutLayer.gameObject.SetActive(false);
         }
 
-        static Sprite CoachSprite(string name)
+        internal static Sprite CoachSprite(string name)
         {
             var tex = Resources.Load<Texture2D>("UI/Coach/" + name);
             return tex != null ? Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f)) : null;

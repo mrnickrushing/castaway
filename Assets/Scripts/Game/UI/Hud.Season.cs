@@ -24,6 +24,7 @@ namespace LastTide.Game
         void BuildSeason()
         {
             _season = UIKit.Img("Season", _root, null, new Color(0.36f, 0.38f, 0.33f, 1f)).rectTransform;
+            UIKit.Sheet(_season);
             _season.Fill();
             _season.GetComponent<Image>().raycastTarget = true;
             _seasonTabs = UIKit.Rect("Tabs", _season);
@@ -33,9 +34,6 @@ namespace LastTide.Game
             _seasonBody.anchorMin = Vector2.zero; _seasonBody.anchorMax = Vector2.one; _seasonBody.offsetMin = new Vector2(120, 50); _seasonBody.offsetMax = new Vector2(-260, -140);
             var x = UIKit.Button("Close", _season, "X", new Color(0, 0, 0, 0), CloseSeason, 80);
             ((RectTransform)x.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-70, -20), new Vector2(120, 120));
-            var cl = UIKit.Label("CLOSE", _season, "CLOSE", 40, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleCenter, false);
-            cl.rectTransform.Place(new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-130, -230), new Vector2(200, 50));
-            cl.rectTransform.localRotation = Quaternion.Euler(0, 0, 90);
             _season.gameObject.SetActive(false);
 
             _rewardCard = UIKit.Img("Rewards", _root, null, new Color(0.03f, 0.05f, 0.05f, 0.9f)).rectTransform;
