@@ -8,10 +8,14 @@ namespace LastTide.Core
         public double SavedAt;
         public int Level;
         public string Device;
+        /// <summary>Counts every upload from any device (one more than the last one the writer had seen). Unlike
+        /// <see cref="SavedAt"/> it doesn't depend on a phone's clock, so a device whose clock runs slow can't make its
+        /// newer save look older. 0 = written by a version before it existed.</summary>
+        public long Seq;
 
         public override string ToString()
         {
-            return SavedAt.ToString("R", CultureInfo.InvariantCulture) + "|" + Level + "|" + Device;
+            return SavedAt.ToString("R", CultureInfo.InvariantCulture) + "|" + Level + "|" + Device + "|" + Seq;
         }
 
         public static CloudMeta Parse(string s)
@@ -22,7 +26,9 @@ namespace LastTide.Core
             double at; int lv;
             if (!double.TryParse(p[0], NumberStyles.Float, CultureInfo.InvariantCulture, out at)) return null;
             int.TryParse(p[1], out lv);
-            return new CloudMeta { SavedAt = at, Level = lv, Device = p[2] };
+            long seq = 0;
+            if (p.Length > 3) long.TryParse(p[3], out seq);
+            return new CloudMeta { SavedAt = at, Level = lv, Device = p[2], Seq = seq };
         }
     }
 
@@ -31,6 +37,7 @@ namespace LastTide.Core
         Upload,   // ours is the one to keep: write it to iCloud
         Adopt,    // nothing here yet: continue from the iCloud save at once (a new phone)
         Offer,    // another device saved since we last looked: ask before replacing either
+        Wait,     // nothing seen in the cloud yet, but it hasn't finished syncing: write nothing until it has
     }
 
     /// <summary>
@@ -43,13 +50,22 @@ namespace LastTide.Core
     /// </summary>
     public static class CloudRules
     {
-        public static CloudStep Decide(bool haveLocal, CloudMeta cloud, string me, double seen, bool fresh = false)
+        public static CloudStep Decide(bool haveLocal, CloudMeta cloud, string me, double seen, bool fresh = false, long seenSeq = 0)
         {
             if (cloud == null) return CloudStep.Upload;
             if (!haveLocal) return CloudStep.Adopt;
             if (fresh) return CloudStep.Offer;
-            if (cloud.Device != me && cloud.SavedAt > seen + 1) return CloudStep.Offer;
-            return CloudStep.Upload;
+            if (cloud.Device == me) return CloudStep.Upload;
+            // Upload counters, when both sides have them, don't care whose clock is right.
+            if (cloud.Seq > 0 && seenSeq > 0) return cloud.Seq > seenSeq ? CloudStep.Offer : CloudStep.Upload;
+            return cloud.SavedAt > seen + 1 ? CloudStep.Offer : CloudStep.Upload;
+        }
+
+        /// <summary>The counter an upload carries: one past the newest this device has seen or the cloud holds.</summary>
+        public static long NextSeq(CloudMeta cloud, long seenSeq)
+        {
+            long top = cloud != null && cloud.Seq > seenSeq ? cloud.Seq : seenSeq;
+            return top + 1;
         }
     }
 }

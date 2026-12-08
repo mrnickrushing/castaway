@@ -17,7 +17,7 @@ namespace LastTide.Core
         /// <summary>The longest voyage left that an advert will finish, in seconds.</summary>
         public const double AdTravelSeconds = 600;
 
-        public int AdsLeft { get { return State.adDay == Today ? Math.Max(0, AdsPerDay - State.adCount) : AdsPerDay; } }
+        public int AdsLeft { get { return State.adDay >= Today ? Math.Max(0, AdsPerDay - State.adCount) : AdsPerDay; } }
 
         /// <summary>Whether this reward can be offered right now (something to gain, and adverts left today).</summary>
         public bool AdOffered(AdReward reward)
@@ -52,7 +52,7 @@ namespace LastTide.Core
                 }
                 case AdReward.Travel: State.travel.arriveAt = RealNow(); break;
             }
-            if (State.adDay != Today) { State.adDay = Today; State.adCount = 0; }
+            if (Today > State.adDay) { State.adDay = Today; State.adCount = 0; }   // a clock set back keeps today's count
             State.adCount++;
             Changed?.Invoke();
             return true;

@@ -44,22 +44,45 @@ namespace LastTide.Core
         /// <summary>Seconds until the season ends (local midnight).</summary>
         public double SeasonLeft { get { return (SeasonStartDay + Season.Days) * 86400.0 - UtcOffsetSeconds - RealNow(); } }
 
-        /// <summary>Starts a fresh season when the calendar has moved on (points and claims reset; pets stay).</summary>
+        /// <summary>Starts a fresh season when the calendar has moved on (points and claims reset; pets stay). A clock
+        /// or time zone that goes back across the boundary changes nothing: only a later season resets.</summary>
         void SeasonCheck()
         {
             int n = SeasonNumber;
-            if (State.seasonNo == n) return;
+            if (n <= State.seasonNo) return;
+            if (State.seasonNo > 0) CarryOverSeason();
             State.seasonNo = n;
             State.seasonPts = 0;
             State.seasonFree.Clear();
             State.seasonPrem.Clear();
         }
 
+        /// <summary>The season that is ending left rewards reached but not taken (or the premium ones of a pass bought
+        /// late): they are delivered rather than lost, into the backpack or waiting for room like a purchase.</summary>
+        void CarryOverSeason()
+        {
+            int level = Math.Min(Season.Levels, State.seasonPts / Season.PointsPerLevel + 1);
+            bool premium = State.seasonPremium == State.seasonNo;
+            int n = 0;
+            for (int lv = 1; lv <= level; lv++)
+            {
+                if (!State.seasonFree.Contains(lv)) { Deliver(Season.Free[lv]); n++; }
+                if (premium && !State.seasonPrem.Contains(lv)) { Deliver(Season.Premium[lv]); n++; }
+            }
+            if (n > 0) Toast?.Invoke("Season " + State.seasonNo + " is over: " + n + " unclaimed reward" + (n == 1 ? "" : "s") + " delivered");
+        }
+
+        void Deliver(ItemCount r)
+        {
+            if (r.n <= 0) return;
+            if (NeedsNoRoom(r.id)) Give(r.id, r.n); else GiveOrHold(r.id, r.n);
+        }
+
         public int SeasonPoints { get { SeasonCheck(); return State.seasonPts; } }
         public int SeasonLevel { get { return Math.Min(Season.Levels, SeasonPoints / Season.PointsPerLevel + 1); } }
         /// <summary>Points into the current season level (all of them at the top level).</summary>
         public int SeasonInLevel { get { return SeasonLevel >= Season.Levels ? Season.PointsPerLevel : SeasonPoints % Season.PointsPerLevel; } }
-        public bool SeasonPremium { get { SeasonCheck(); return State.seasonPremium == SeasonNumber; } }
+        public bool SeasonPremium { get { SeasonCheck(); return State.seasonPremium == Math.Max(SeasonNumber, State.seasonNo); } }
 
         public void AddSeasonPoints(int n)
         {
@@ -70,13 +93,13 @@ namespace LastTide.Core
             if (SeasonLevel > before) Toast?.Invoke("Season level " + SeasonLevel + "!");
         }
 
-        public int TakesLeft { get { return State.takesDay == Today ? Math.Max(0, Season.TakesPerDay - State.takes) : Season.TakesPerDay; } }
+        public int TakesLeft { get { return State.takesDay >= Today ? Math.Max(0, Season.TakesPerDay - State.takes) : Season.TakesPerDay; } }
 
         /// <summary>The free daily bonus of season points (three a day).</summary>
         public bool TakeSeasonBonus()
         {
             if (TakesLeft <= 0) return false;
-            if (State.takesDay != Today) { State.takesDay = Today; State.takes = 0; }
+            if (Today > State.takesDay) { State.takesDay = Today; State.takes = 0; }
             State.takes++;
             AddSeasonPoints(Season.TakePoints);
             Changed?.Invoke();
@@ -126,7 +149,7 @@ namespace LastTide.Core
         }
 
         /// <summary>The premium pass for the current season (bought in the shop).</summary>
-        void GrantSeasonPremium() { SeasonCheck(); State.seasonPremium = SeasonNumber; }
+        void GrantSeasonPremium() { SeasonCheck(); State.seasonPremium = Math.Max(SeasonNumber, State.seasonNo); }
 
         // ------------------------------------------------------------------ events
 
@@ -169,7 +192,15 @@ namespace LastTide.Core
         public void SeeEvent(EventRun r) { Progress(r, true).seen = true; }
 
         /// <summary>Events with something new or waiting (the badge on the Events tab).</summary>
-        public int EventsBadge { get { return ActiveEvents.Count(r => EventNew(r) || EventWaiting(r) > 0); } }
+        public int EventsBadge
+        {
+            get
+            {
+                int d = Today;
+                return ActiveEvents.Count(r => EventNew(r) || EventWaiting(r) > 0)
+                    + EventRuns(d - Season.CycleDays, d).Count(r => r.End <= d && EventWaiting(r) > 0);   // ended, rewards untaken
+            }
+        }
 
         /// <summary>Takes every reached milestone of an event run (also after it ended). Returns what was given.</summary>
         public List<ItemCount> ClaimEvent(EventRun r)
@@ -215,7 +246,7 @@ namespace LastTide.Core
             var pool = gold ? Season.ChestLoot : Season.CrateLoot;
             for (int i = 0, rolls = gold ? Season.ChestDraws : Season.CrateDraws; i < rolls; i++) got.Add(pool[_rng.Next(pool.Length)]);
             // Opened only when what's inside fits: else it stays shut in the backpack.
-            if (!Fits(got, s.id)) { NoRoom(); return new List<ItemCount>(); }
+            if (!Fits(got, null, slot)) { NoRoom(); return new List<ItemCount>(); }
             s.n--;
             if (s.n <= 0) s.Clear();
             foreach (var g in got) Give(g.id, g.n);

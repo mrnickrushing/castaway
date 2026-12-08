@@ -105,16 +105,17 @@ namespace LastTide.Game
             // another device is offered once the island is up (see CloudRules).
             var meta = CloudSave.Meta();
             bool startOver = CloudSave.TakeStartOver();   // START OVER: a new island, not the iCloud one again
-            var step = startOver ? CloudStep.Upload : CloudRules.Decide(state != null, meta, CloudSave.Me, CloudSave.Seen);
+            var step = startOver ? CloudStep.Upload : CloudRules.Decide(state != null, meta, CloudSave.Me, CloudSave.Seen, false, CloudSave.SeenSeq);
             if (step != CloudStep.Upload)
             {
                 var cloud = CloudSave.Fetch();
-                if (cloud != null && step == CloudStep.Adopt) { state = cloud; CloudSave.Seen = meta.SavedAt; Debug.Log("[LastTide] continued from the iCloud save"); }
+                if (cloud != null && step == CloudStep.Adopt) { state = cloud; CloudSave.MarkSeen(meta); Debug.Log("[LastTide] continued from the iCloud save"); }
                 else if (cloud != null) _offer = new KeyValuePair<CloudMeta, GameState>(meta, cloud);
             }
-            // Android reads its cloud copy (Google Play Games) after launch: a new island begun before it has been seen
-            // must not overwrite it (CloudSave.Fresh; the player is asked when it turns up).
-            if (state == null) { state = GameState.New(); if (!startOver && PlayCloud.Supported) CloudSave.Fresh = true; }
+            // Android reads its cloud copy (Google Play Games) after launch, and iCloud's first sync on a new or reinstalled
+            // iPhone can land after the game has started: a new island begun before the cloud copy has been seen must not
+            // overwrite it (CloudSave.Fresh; the player is asked when it turns up).
+            if (state == null) { state = GameState.New(); if (!startOver && (PlayCloud.Supported || CloudSave.Available)) CloudSave.Fresh = true; }
             Session.UtcOffsetSeconds = (int)System.TimeZoneInfo.Local.GetUtcOffset(System.DateTime.Now).TotalSeconds;
             G.Session = new Session(state);
             G.Session.PetChanged += OnPetChanged;
@@ -184,15 +185,42 @@ namespace LastTide.Game
             if (_offering || Hud.Instance == null) return;
             _offering = true;
             var when = DateTimeOffset.FromUnixTimeMilliseconds((long)(meta.SavedAt * 1000)).ToLocalTime();
-            bool play = PlayCloud.Supported;
-            Hud.Instance.Confirm(play ? "Saved island found" : "Newer save in iCloud",
-                (play ? "Your Google Play Games account has an island saved at level " : "Another device saved your island at level ") + cloud.level + " on " + when.ToString("MMM d, h:mm tt") + ". Continue from it? This device's island (level " + G.Session.State.level + ") will be replaced.",
+            bool play = PlayCloud.Supported, fresh = CloudSave.Fresh;
+            int here = G.Session.State.level;
+            Hud.Instance.Confirm(play || fresh ? "Saved island found" : "Newer save in iCloud",
+                (play ? "Your Google Play Games account has an island saved at level " : fresh ? "Your iCloud has an island saved at level " : "Another device saved your island at level ")
+                + cloud.level + " on " + when.ToString("MMM d, h:mm tt") + ". Continue from it? This device's island (level " + here + ") will be replaced.",
                 play ? "USE SAVED ISLAND" : "USE ICLOUD SAVE", () =>
                 {
-                    CloudSave.Seen = meta.SavedAt;
+                    CloudSave.MarkSeen(meta);
                     SaveSystem.Save(cloud);
                     Restart();
-                }, () => { CloudSave.Seen = meta.SavedAt; _offering = false; Save(); CloudSave.Push(G.Session.State, true); }, "KEEP THIS ONE");
+                },
+                // Keeping this island throws the saved one away for good: ask again when that one is further along.
+                () =>
+                {
+                    if (cloud.level > here || CloudSave.Fresh) ConfirmReplace(meta, cloud, here);
+                    else KeepThisIsland(meta);
+                }, "KEEP THIS ONE",
+                // Closed some other way (Back, or another question on top): nothing is decided, it is asked again later.
+                () => _offering = false, true);
+        }
+
+        void ConfirmReplace(CloudMeta meta, GameState cloud, int here)
+        {
+            Hud.Instance.Confirm("Replace the saved island?",
+                "The island saved in " + CloudSave.Name + " is level " + cloud.level + ". Keeping this one (level " + here + ") erases it for good.",
+                "REPLACE IT", () => KeepThisIsland(meta),
+                () => { _offering = false; OfferCloud(meta, cloud); }, "GO BACK",
+                () => _offering = false, true);
+        }
+
+        void KeepThisIsland(CloudMeta meta)
+        {
+            CloudSave.MarkSeen(meta);
+            _offering = false;
+            Save();
+            CloudSave.Push(G.Session.State, true);
         }
 
         void OnDestroy() { CloudSave.NewerElsewhere -= OfferCloud; }
@@ -426,7 +454,12 @@ namespace LastTide.Game
             }
         }
 
-        void OnApplicationPause(bool paused) { if (paused && G.Session != null && SaveSystem.Save(G.Session.State)) CloudSave.Push(G.Session.State, true); }
+        void OnApplicationPause(bool paused)
+        {
+            if (paused && G.Session != null && SaveSystem.Save(G.Session.State)) CloudSave.Push(G.Session.State, true);
+            // Back after a while: the clocks may have gone forward or back, or the phone crossed a time zone.
+            if (!paused) { System.TimeZoneInfo.ClearCachedData(); Session.UtcOffsetSeconds = (int)System.TimeZoneInfo.Local.GetUtcOffset(System.DateTime.Now).TotalSeconds; }
+        }
         void OnApplicationQuit() { if (G.Session != null && SaveSystem.Save(G.Session.State)) CloudSave.Push(G.Session.State, true); }
     }
 }

@@ -101,12 +101,14 @@ namespace LastTide.Game
 #elif UNITY_IOS || UNITY_ANDROID
             if (!Ready) { done(false); return; }
             var ad = _ad; _ad = null;
-            bool earned = false, told = false;
-            Action finish = () => { if (told) return; told = true; ad.Destroy(); Sfx.Duck = 1; Load(); done(earned); };
+            bool told = false, closed = false;
+            // The reward is given the moment it is earned (events come on the main thread, see Init), not when the
+            // advert closes: an app suspended or killed in between still keeps what was watched.
+            Action finish = () => { if (closed) return; closed = true; ad.Destroy(); Sfx.Duck = 1; Load(); if (!told) { told = true; done(false); } };
             ad.OnAdFullScreenContentClosed += finish;
             ad.OnAdFullScreenContentFailed += _ => finish();
             Sfx.Duck = 0;
-            ad.Show(_ => earned = true);
+            ad.Show(_ => { if (told) return; told = true; done(true); });
 #else
             done(false);
 #endif

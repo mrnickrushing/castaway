@@ -91,6 +91,9 @@ namespace LastTide.Core
         /// <summary>Tops up stacks and orders the backpack (pockets stay as they are): tools, food, then materials.</summary>
         public void Sort()
         {
+            // What's in hand stays in hand (a pickaxe held for mining isn't swapped for the best weapon).
+            int held = State.equipped;
+            string heldId = held >= 0 && held < State.backpack.Count && !State.backpack[held].Empty ? State.backpack[held].id : null;
             var bag = State.backpack.Skip(Content.PocketSlots).ToList();
             var items = bag.Where(s => !s.Empty).Select(s => new Slot { id = s.id, n = s.n, wear = s.wear }).ToList();
             foreach (var s in bag) s.Clear();
@@ -102,8 +105,11 @@ namespace LastTide.Core
                 if (into != null) { int k = Math.Min(s.n, stack - into.n); into.n += k; s.n -= k; }
                 if (s.n > 0) { var e = bag.First(b => b.Empty); e.id = s.id; e.n = s.n; e.wear = s.wear; }
             }
-            State.equipped = -1;
-            AutoEquip();
+            if (held < 0 || held >= Content.PocketSlots)   // pockets don't move
+            {
+                State.equipped = heldId == null ? -1 : State.backpack.FindIndex(b => !b.Empty && b.id == heldId);
+                if (State.equipped < 0) AutoEquip();
+            }
             Changed?.Invoke();
         }
 
@@ -383,7 +389,7 @@ namespace LastTide.Core
             foreach (var s in p.slots)
                 if (!s.Empty && Inventory.Add(room, s.id, s.n, s.wear) < s.n) { Toast?.Invoke("Backpack full: empty the " + Content.Pieces[p.id].Name.ToLower() + " first"); return false; }
             foreach (var s in p.slots) if (!s.Empty) Inventory.Add(State.backpack, s.id, s.n, s.wear);
-            foreach (var c in Content.Pieces[p.id].Cost) Inventory.Add(State.backpack, c.id, Math.Max(1, c.n / 2));
+            foreach (var c in Content.Pieces[p.id].Cost) GiveOrHold(c.id, Math.Max(1, c.n / 2));   // the refund waits for room rather than vanishing
             State.pieces.Remove(p);
             Changed?.Invoke();
             return true;

@@ -250,12 +250,14 @@ namespace LastTide.Core
         }
 
         /// <summary>Would all of these go into the backpack? Doubloons and companions need no room. <paramref name="leaving"/>:
-        /// one of an item that comes out first (the crate being opened).</summary>
-        public bool Fits(IEnumerable<ItemCount> items, string leaving = null)
+        /// one of an item that comes out first; <paramref name="fromSlot"/>: one comes out of that very slot (the crate
+        /// being opened), so the room it leaves is counted where it really appears.</summary>
+        public bool Fits(IEnumerable<ItemCount> items, string leaving = null, int fromSlot = -1)
         {
             var copy = new List<Slot>(State.backpack.Count);
             foreach (var s in State.backpack) copy.Add(new Slot { id = s.id, n = s.n, wear = s.wear });
-            if (leaving != null) Inventory.Remove(copy, leaving, 1);
+            if (fromSlot >= 0 && fromSlot < copy.Count && !copy[fromSlot].Empty) { copy[fromSlot].n--; if (copy[fromSlot].n <= 0) copy[fromSlot].Clear(); }
+            else if (leaving != null) Inventory.Remove(copy, leaving, 1);
             foreach (var i in items)
                 if (i.n > 0 && !NeedsNoRoom(i.id) && Inventory.Add(copy, i.id, i.n) < i.n) return false;
             return true;
@@ -510,6 +512,7 @@ namespace LastTide.Core
             if (bag.slots.Count > 0) State.lostBags.Add(bag);
             LastFallLeftBag = bag.slots.Count > 0;
             if (State.equipped >= Content.PocketSlots) State.equipped = -1;
+            if (State.equipped < 0) AutoEquip();   // a weapon kept in the pockets comes back to hand
             State.health = 60;
             State.hunger = Math.Max(State.hunger, 50);
             State.thirst = Math.Max(State.thirst, 50);

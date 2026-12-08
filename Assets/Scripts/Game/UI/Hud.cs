@@ -93,6 +93,7 @@ namespace LastTide.Game
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            if (_gridLines != null) Destroy(_gridLines);   // made at the scene root, not under the HUD
         }
 
         // ------------------------------------------------------------------ meters
@@ -668,7 +669,7 @@ namespace LastTide.Game
                 : "Everything you carried was in your pockets: nothing was left behind.") + "</size>";
             _passText.supportRichText = true;
             CloseAll();
-            if (_confirm != null) { Destroy(_confirm.gameObject); _confirm = null; }  // a question asked a moment ago no longer applies
+            DismissConfirm();  // a question asked a moment ago no longer applies
             _black.transform.SetAsLastSibling();                                       // over every panel and card
         }
 

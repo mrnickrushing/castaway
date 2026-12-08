@@ -252,11 +252,12 @@ namespace LastTide.Game
                 "DELETE", () =>
                 {
                     bool sharing = Telemetry.Sharing;   // a "no" to statistics outlives the account
-                    CloudSave.Erase();
+                    bool erased = CloudSave.Erase();
                     AppleAccount.SignOut();
                     SaveSystem.Delete();
                     PlayerPrefs.DeleteAll();
                     PlayerPrefs.Save();
+                    if (!erased) CloudSave.EraseLater();   // offline or signed out of Play Games: erased the moment it can be
                     Telemetry.Forget();
                     if (!sharing) Telemetry.Sharing = false;
                     GameRoot.Instance.Restart();

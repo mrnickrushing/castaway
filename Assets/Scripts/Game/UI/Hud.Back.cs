@@ -22,13 +22,14 @@ namespace LastTide.Game
         public bool Back()
         {
             if (LoadingScreen.Active || Cinema.Playing || StoryPlaying || _passOut > 0 || TutorialHolding) return false;
+            if (_confirm != null && _confirmBackCancels) { DismissConfirm(); return Closed(); }
             if (_confirm != null)
             {
                 // NO / NOT NOW / KEEP IT; an information box (one OK button) just goes away.
                 var no = _confirm.Find("Box/No");
                 var b = no != null ? no.GetComponent<UnityEngine.UI.Button>() : null;
                 if (b != null) b.onClick.Invoke();
-                else { Destroy(_confirm.gameObject); _confirm = null; }
+                else DismissConfirm();
                 return Closed();
             }
             if (_nameDlg != null) { Destroy(_nameDlg.gameObject); _nameDlg = null; return Closed(); }

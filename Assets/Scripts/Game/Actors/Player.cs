@@ -93,7 +93,10 @@ namespace LastTide.Game
 #if UNITY_EDITOR
             if (BotStick.HasValue) input = BotStick.Value; // PlayBot (editor playtests)
 #endif
-            if (Hud.Instance != null && Hud.Instance.Blocking) input = Vector2.zero;
+            // A card over the world (story, tutorial NEXT, the trip card, passing out) holds the castaway still: no
+            // walking, no work in a ring and no swings at enemies, which are frozen meanwhile.
+            bool frozen = Hud.Instance != null && Hud.Instance.Blocking;
+            if (frozen) input = Vector2.zero;
 
             // The hand button walks to its target until the stick takes over.
             if (input.sqrMagnitude > 0.01f) _walkTo = null;
@@ -127,7 +130,8 @@ namespace LastTide.Game
             // Fight first: anything hostile in reach gets hit.
             _cooldown -= dt;
             _target = Locked != null && Flat(Locked.transform.position - pos) < AttackRange ? Locked : Enemy.Nearest(pos, AttackRange);
-            bool swingNow = _attackPressed || AutoAttack;
+            if (frozen) _target = null;
+            bool swingNow = !frozen && (_attackPressed || AutoAttack);
             _attackPressed = false;
             if (_swing >= 0)
             {
@@ -160,7 +164,7 @@ namespace LastTide.Game
             }
             _act = Act.None;
             Working = false;
-            if (Current != null && mag < 0.08f && _target == null)
+            if (Current != null && mag < 0.08f && _target == null && !frozen)
             {
                 _act = Current.Work(this, dt);
                 Working = _act != Act.None;
@@ -232,7 +236,9 @@ namespace LastTide.Game
             CameraRig.Shake(0.18f);
             if (Hud.Instance != null)
             {
-                int lost = Mathf.Max(1, Mathf.RoundToInt(before - G.Session.State.health));   // after armour
+                float after = G.Session.State.health;
+                // After armour. A blow that knocks the castaway out has already reset health: it took what was left.
+                int lost = Mathf.Max(1, Mathf.RoundToInt(after > before ? before : before - after));
                 Hud.Instance.Pop(transform.position + Vector3.up * 2f, "-" + lost, new Color(1f, 0.35f, 0.3f));
                 Hud.Instance.HurtFrom(from);
             }

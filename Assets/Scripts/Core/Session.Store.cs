@@ -11,7 +11,7 @@ namespace LastTide.Core
         public int Coins, Energy;
         public ItemCount[] Items = new ItemCount[0];
         public bool Consumable = true;      // doubloon packs; one-time products are restored on a new device
-        public string Perk;                 // a lasting upgrade ("bigpack": +8 backpack slots)
+        public string Perk;                 // a lasting upgrade ("bigpack": +BigPackSlots backpack slots)
         public bool Best;                   // shown with a "best value" ribbon
     }
 
@@ -36,7 +36,7 @@ namespace LastTide.Core
         {
             new ProductDef { Id = "lasttide.doubloons.small", Name = "Pouch of Doubloons", Blurb = "120 doubloons", FallbackPrice = "$0.99", Coins = 120, Art = "doubloon" },
             new ProductDef { Id = "lasttide.doubloons.medium", Name = "Purse of Doubloons", Blurb = "650 doubloons", FallbackPrice = "$4.99", Coins = 650, Art = "doubloon" },
-            new ProductDef { Id = "lasttide.doubloons.large", Name = "Chest of Doubloons", Blurb = "1,400 doubloons", FallbackPrice = "$9.99", Coins = 1400, Art = "doubloon", Best = true },
+            new ProductDef { Id = "lasttide.doubloons.large", Name = "Chest of Doubloons", Blurb = "1,400 doubloons", FallbackPrice = "$9.99", Coins = 1400, Art = "doubloon" },
             new ProductDef { Id = "lasttide.starter", Name = "Castaway Starter Pack", Blurb = "300 doubloons, a full meal, medicine, rope and a wooden spear. Once only.", FallbackPrice = "$1.99",
                 Coins = 300, Energy = 100, Consumable = false, Art = "offer_starter",
                 Items = new[] { Content.I("spear", 1), Content.I("bandage", 5), Content.I("meat", 6), Content.I("water", 6), Content.I("rope", 6) } },
@@ -45,7 +45,7 @@ namespace LastTide.Core
                 Consumable = false, Perk = "ultra", Art = "keyart" },
             new ProductDef { Id = Season.PremiumProduct, Name = "Season Pass: Premium", Blurb = "Unlocks the premium reward on every level of this season, including the companions.", FallbackPrice = "$4.99",
                 Perk = "season", Art = "pirates" },
-            new ProductDef { Id = "lasttide.captain", Name = "Captain's Chest", Blurb = "3,500 doubloons, a pirate cutlass and an iron harpoon.", FallbackPrice = "$19.99",
+            new ProductDef { Id = "lasttide.captain", Name = "Captain's Chest", Blurb = "3,500 doubloons, a pirate cutlass and an iron harpoon.", FallbackPrice = "$19.99", Best = true,
                 Coins = 3500, Energy = 200, Art = "offer_builder", Items = new[] { Content.I("cutlass", 1), Content.I("harpoon", 1) } },
         };
 
@@ -60,6 +60,9 @@ namespace LastTide.Core
 
         public bool Owns(string productId) { return Flag("owned_" + productId); }
         public bool HasPendingPurchases { get { return State.pendingPurchases.Count > 0; } }
+        /// <summary>How long a purchase this device started can still be matched to a receipt (seconds).</summary>
+        public const double PendingFor = 2 * 86400;
+        public bool AlreadyGranted(string transactionId) { return !string.IsNullOrEmpty(transactionId) && State.grantedTx.Contains(transactionId); }
 
         public void BeginPurchase(string productId)
         {
@@ -73,13 +76,14 @@ namespace LastTide.Core
         public bool GrantPurchase(string productId, string transactionId)
         {
             var p = Catalog.Product(productId);
-            EndPurchase(productId);
-            if (p == null) return false;
+            if (p == null) { EndPurchase(productId); return false; }
             if (!string.IsNullOrEmpty(transactionId))
             {
+                // Already given: the pending marker stays, so the receipt that really belongs to it is still found.
                 if (State.grantedTx.Contains(transactionId)) return false;
                 State.grantedTx.Add(transactionId);
             }
+            EndPurchase(productId);
             if (!p.Consumable)
             {
                 if (Owns(productId)) return false;
@@ -107,9 +111,13 @@ namespace LastTide.Core
         public List<string> ReconcilePurchases(IEnumerable<StoreReceipt> receipts)
         {
             var got = new List<string>();
+            // A marker left for days was a purchase that never went through (or one this device already received under
+            // another id): dropping it keeps a later purchase on another device from being given here too.
+            State.pendingPurchases.RemoveAll(p => RealNow() - p.startedAt > PendingFor);
             foreach (var pending in State.pendingPurchases.ToList())
             {
-                var hit = receipts.Where(r => r.ProductId == pending.productId && r.PurchasedAt >= pending.startedAt - 120 && !State.grantedTx.Contains(r.TransactionId))
+                var hit = receipts.Where(r => r.ProductId == pending.productId && r.PurchasedAt >= pending.startedAt - 120
+                        && r.PurchasedAt <= pending.startedAt + PendingFor && !State.grantedTx.Contains(r.TransactionId))
                     .OrderBy(r => r.PurchasedAt).FirstOrDefault();
                 if (hit.ProductId == null) continue;
                 if (GrantPurchase(pending.productId, hit.TransactionId)) got.Add(Catalog.Product(pending.productId).Name);

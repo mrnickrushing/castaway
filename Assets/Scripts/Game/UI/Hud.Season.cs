@@ -268,7 +268,7 @@ namespace LastTide.Game
         void EventsTab()
         {
             var s = G.Session;
-            int today = s.Today, from = today - 1, to = from + 7;
+            int today = s.Today, from = today - Season.CycleDays, to = today + 6;   // back far enough for rewards still to take
             var runs = s.EventRuns(from, to);
 
             // Left: the list of running and coming events.
@@ -283,14 +283,15 @@ namespace LastTide.Game
             float y = -110;
             foreach (var r in runs)
             {
-                if (r.End <= today) continue;
+                bool ended = r.End <= today, waiting = s.EventWaiting(r) > 0;
+                if (ended && !waiting) continue;   // an event that ended still shows while its rewards wait
                 var run = r;
                 bool live = r.Start <= today;
                 var b = UIKit.Button("Event", list, null, Slate, () => { _eventShown = run.Key; RefreshSeason(); });
                 ((RectTransform)b.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, y), new Vector2(300, 96));
-                var t = UIKit.Label("T", b.transform, r.Def.Name.ToUpper() + (live ? "" : "\n<size=20>STARTS " + Md(r.Start) + "</size>"), 26, live ? Color.white : new Color(1, 1, 1, 0.55f), TextAnchor.MiddleCenter, false);
+                var t = UIKit.Label("T", b.transform, r.Def.Name.ToUpper() + (ended ? "\n<size=20><color=#FFD15C>ENDED: CLAIM YOUR REWARDS</color></size>" : live ? "" : "\n<size=20>STARTS " + Md(r.Start) + "</size>"), 26, live ? Color.white : new Color(1, 1, 1, 0.55f), TextAnchor.MiddleCenter, false);
                 t.supportRichText = true; t.rectTransform.Fill(8);
-                if (live && s.EventWaiting(r) > 0) { var n = Badge((RectTransform)b.transform); n.text = "!"; }
+                if (live && waiting) { var n = Badge((RectTransform)b.transform); n.text = "!"; }
                 else if (live && s.EventNew(r)) Pill((RectTransform)b.transform, "NEW", UIKit.Red);
                 y -= 104;
                 if (y < -860) break;

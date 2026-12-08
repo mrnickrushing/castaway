@@ -18,7 +18,7 @@ namespace LastTide.Game
     /// </summary>
     public static class CloudSave
     {
-        const string SaveKey = "lasttide.save", MetaKey = "lasttide.meta", SeenPref = "cloud.seen", PushedPref = "cloud.pushed", StartOverPref = "cloud.startover", FreshPref = "cloud.fresh";
+        const string SaveKey = "lasttide.save", MetaKey = "lasttide.meta", SeenPref = "cloud.seen", SeenSeqPref = "cloud.seenseq", PushedPref = "cloud.pushed", StartOverPref = "cloud.startover", FreshPref = "cloud.fresh", ErasePref = "cloud.erase";
         const float Every = 60f;
         static float _next;
 
@@ -28,7 +28,14 @@ namespace LastTide.Game
         [DllImport("__Internal")] static extern string LTCloudGet(string key);
         [DllImport("__Internal")] static extern void LTCloudRemove(string key);
         [DllImport("__Internal")] static extern void LTCloudSync();
+        [DllImport("__Internal")] static extern int LTCloudChanges();
         public static bool Available { get { try { return LTCloudAvailable(); } catch (Exception) { return false; } } }
+        static int _changes;
+        /// <summary>iCloud's first download for this launch has come in (or long enough has passed that it never will:
+        /// iOS sends nothing when there was nothing to bring down).</summary>
+        static bool Known { get { return _changes > 0 || Time.realtimeSinceStartup > SyncWait; } }
+        /// <summary>Another device's save (or the first sync) arrived: look again.</summary>
+        static void Poll() { int n; try { n = LTCloudChanges(); } catch (Exception) { return; } if (n != _changes) { _changes = n; Recheck(); } }
         static void Commit(string note, bool force = false) { }
         /// <summary>What the player knows the cloud copy by.</summary>
         public const string Name = "iCloud";
@@ -43,6 +50,8 @@ namespace LastTide.Game
         public static bool Available { get { return PlayCloud.Ready; } }
         public const string Name = "Google Play Games";
         static CloudSave() { PlayCloud.Changed += Recheck; }
+        static bool Known { get { return PlayCloud.Ready; } }
+        static void Poll() { }
 #else
         static bool LTCloudAvailable() { return false; }
         static void LTCloudSet(string key, string value) { }
@@ -52,7 +61,11 @@ namespace LastTide.Game
         static void Commit(string note, bool force = false) { }
         public static bool Available { get { return false; } }
         public const string Name = "iCloud";
+        static bool Known { get { return true; } }
+        static void Poll() { }
 #endif
+        /// <summary>How long a new island on an iPhone waits for iCloud's first sync before it may write over nothing.</summary>
+        const float SyncWait = 180f;
 
         /// <summary>This device, as the meta names it.</summary>
         public static string Me { get { return SystemInfo.deviceUniqueIdentifier; } }
@@ -64,9 +77,25 @@ namespace LastTide.Game
             set { PlayerPrefs.SetString(SeenPref, value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)); PlayerPrefs.DeleteKey(FreshPref); PlayerPrefs.Save(); }
         }
 
+        /// <summary>The upload counter of the newest cloud save this device took, kept over or wrote (see CloudMeta.Seq).</summary>
+        public static long SeenSeq
+        {
+            get { long v; return long.TryParse(PlayerPrefs.GetString(SeenSeqPref, "0"), out v) ? v : 0; }
+            set { PlayerPrefs.SetString(SeenSeqPref, value.ToString(System.Globalization.CultureInfo.InvariantCulture)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>This device has taken, or kept its own island over, the cloud copy <paramref name="meta"/>.</summary>
+        public static void MarkSeen(CloudMeta meta)
+        {
+            if (meta == null) return;
+            Seen = meta.SavedAt;
+            if (meta.Seq > SeenSeq) SeenSeq = meta.Seq;
+        }
+
         /// <summary>
-        /// Android: this island was begun with nothing saved on the device, before the Google Play Games copy had been
-        /// read (it arrives a few seconds after launch). Until the player has taken that copy, kept this island over it,
+        /// A new island begun with nothing saved on the device, before the cloud copy had been read: on Android the
+        /// Google Play Games copy arrives a few seconds after launch, and on an iPhone iCloud's first sync can land after
+        /// the game has started. Until the player has taken that copy, kept this island over it,
         /// or the copy turned out to be empty, this island never overwrites it (<see cref="CloudRules.Decide"/>).
         /// </summary>
         public static bool Fresh
@@ -78,8 +107,26 @@ namespace LastTide.Game
         /// <summary>What to do about the cloud copy now that there is an island on this device.</summary>
         static CloudStep Step(CloudMeta meta)
         {
-            if (meta == null) { if (Fresh) Fresh = false; return CloudStep.Upload; }   // nothing there to protect
-            return CloudRules.Decide(true, meta, Me, Seen, Fresh);
+            if (meta == null)
+            {
+                if (Fresh) { if (!Known) return CloudStep.Wait; Fresh = false; }   // synced and empty: nothing to protect
+                return CloudStep.Upload;
+            }
+            return CloudRules.Decide(true, meta, Me, Seen, Fresh, SeenSeq);
+        }
+
+        /// <summary>Delete account couldn't reach the cloud copy (offline, or not signed in to Play Games): it is
+        /// erased the first time the cloud can be reached, before anything else is written there.</summary>
+        public static void EraseLater() { PlayerPrefs.SetInt(ErasePref, 1); PlayerPrefs.Save(); }
+
+        static void FinishErase()
+        {
+            if (PlayerPrefs.GetInt(ErasePref, 0) == 0 || !Available) return;
+            LTCloudRemove(SaveKey); LTCloudRemove(MetaKey); Commit("", true);
+            PlayerPrefs.DeleteKey(ErasePref);
+            PlayerPrefs.DeleteKey(FreshPref);
+            PlayerPrefs.Save();
+            Debug.Log("[LastTide] erased the cloud copy left from Delete account");
         }
 
         /// <summary>Looks at the cloud copy again and raises <see cref="NewerElsewhere"/> if the player has to choose.
@@ -87,6 +134,7 @@ namespace LastTide.Game
         public static void Recheck()
         {
             if (!Available) return;
+            FinishErase();
             var meta = Meta();
             if (Step(meta) == CloudStep.Offer && NewerElsewhere != null) NewerElsewhere(meta);
         }
@@ -125,17 +173,23 @@ namespace LastTide.Game
         /// device has saved since: then <see cref="NewerElsewhere"/> fires and nothing is written.</summary>
         public static void Push(GameState s, bool now = false)
         {
+            Poll();
             if (!now && Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + Every;
             if (!Available || s == null) return;
             try
             {
+                FinishErase();
                 var meta = Meta();
-                if (Step(meta) == CloudStep.Offer) { NewerElsewhere?.Invoke(meta); return; }
+                var step = Step(meta);
+                if (step == CloudStep.Wait) return;
+                if (step == CloudStep.Offer) { NewerElsewhere?.Invoke(meta); return; }
+                long seq = CloudRules.NextSeq(meta, SeenSeq);
                 LTCloudSet(SaveKey, Pack(JsonUtility.ToJson(s)));
-                LTCloudSet(MetaKey, new CloudMeta { SavedAt = s.savedAt, Level = s.level, Device = Me }.ToString());
+                LTCloudSet(MetaKey, new CloudMeta { SavedAt = s.savedAt, Level = s.level, Device = Me, Seq = seq }.ToString());
                 Commit("Level " + s.level);
                 Seen = s.savedAt;
+                SeenSeq = seq;
                 PlayerPrefs.SetString(PushedPref, s.savedAt.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
                 PlayerPrefs.Save();
             }
@@ -149,8 +203,7 @@ namespace LastTide.Game
         public static void StartOver()
         {
             PlayerPrefs.SetInt(StartOverPref, 1);
-            var meta = Meta();
-            if (meta != null) Seen = meta.SavedAt;   // ours may overwrite it
+            MarkSeen(Meta());   // ours may overwrite it
             PlayerPrefs.Save();
         }
 
@@ -163,13 +216,17 @@ namespace LastTide.Game
             return true;
         }
 
-        /// <summary>Removes the save from iCloud (Delete account).</summary>
-        public static void Erase()
+        /// <summary>Removes the save from iCloud or Google Play Games (Delete account). False when the cloud copy
+        /// couldn't be reached now: call <see cref="EraseLater"/> (after clearing PlayerPrefs) so it goes when it can.</summary>
+        public static bool Erase()
         {
-            if (Available) { LTCloudRemove(SaveKey); LTCloudRemove(MetaKey); Commit("", true); }
+            bool done = Available;
+            if (done) { LTCloudRemove(SaveKey); LTCloudRemove(MetaKey); Commit("", true); }
             PlayerPrefs.DeleteKey(FreshPref);
             PlayerPrefs.DeleteKey(SeenPref);
+            PlayerPrefs.DeleteKey(SeenSeqPref);
             PlayerPrefs.DeleteKey(PushedPref);
+            return done || !PlayCloud.Supported;   // iPhone without iCloud: there is no cloud copy to erase
         }
 
         static string Pack(string json)
