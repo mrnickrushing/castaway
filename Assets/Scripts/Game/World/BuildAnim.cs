@@ -45,6 +45,33 @@ namespace LastTide.Game
             }
         }
 
+        static ParticleSystem _leaves;
+
+        /// <summary>Leaves shaken loose from a crown, drifting down and turning (a chopped palm or tree).</summary>
+        public static void Leaves(Vector3 crown, float spread = 1.6f, int count = 7)
+        {
+            if (_leaves == null)
+            {
+                _leaves = Fx.Quiet(FxKind.Dust);
+                var main = _leaves.main;
+                main.gravityModifier = 0.12f;
+                var noise = _leaves.noise; noise.enabled = true; noise.strength = 0.9f; noise.frequency = 0.6f;
+                var rot = _leaves.rotationOverLifetime; rot.z = new ParticleSystem.MinMaxCurve(-3f, 3f);
+            }
+            var p = new ParticleSystem.EmitParams();
+            for (int i = 0; i < count; i++)
+            {
+                var off = Random.insideUnitSphere * spread; off.y *= 0.3f;
+                p.position = crown + off;
+                p.velocity = new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(-0.6f, -0.2f), Random.Range(-0.4f, 0.4f));
+                p.startSize = Random.Range(0.14f, 0.26f);
+                p.startLifetime = Random.Range(2.2f, 3.4f);
+                p.rotation = Random.Range(0f, 360f);
+                p.startColor = Color.Lerp(new Color(0.32f, 0.5f, 0.16f), new Color(0.72f, 0.66f, 0.3f), Random.value);
+                _leaves.Emit(p, 1);
+            }
+        }
+
         static ParticleSystem _sparks;
 
         /// <summary>Orange sparks from a furnace or a hot hammer blow.</summary>

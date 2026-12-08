@@ -116,6 +116,28 @@ namespace LastTide.Game
             }
         }
 
+        static Material _fur;
+        /// <summary>The pets' coat: the kit material in fur mode (wrapped light, a soft sheen at the edges).</summary>
+        public static Material Fur
+        {
+            get
+            {
+                if (_fur == null) { _fur = new Material(Kit) { name = "Fur" }; _fur.SetFloat("_Fur", 1); }
+                return _fur;
+            }
+        }
+
+        static Material _additive;
+        /// <summary>Glowing particles (fireflies, sparkles): additive, soft round dots.</summary>
+        public static Material Additive
+        {
+            get
+            {
+                if (_additive == null) { var sh = Shader.Find("LastTide/Additive"); if (sh != null) _additive = new Material(sh) { mainTexture = SoftCircle }; }
+                return _additive;
+            }
+        }
+
         public static Material Smoke
         {
             get

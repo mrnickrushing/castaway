@@ -97,7 +97,7 @@ namespace LastTide.Game
             _held = null;
             if (string.IsNullOrEmpty(id)) return;
             _held = HeldScan(id, transform.parent);   // scanned tools and weapons first
-            if (_held != null) return;
+            if (_held != null) { Trail(id); return; }
             string kit = id == "hatchet" ? "tool_axe" : id == "pickaxe" ? "tool_pickaxe" : id == "hammer" ? "tool_hammer" : null;
             if (kit != null && ModelRegistry.Has(ModelRegistry.Free, kit))
             {
@@ -112,6 +112,32 @@ namespace LastTide.Game
             var mb = Models.Held(id);
             if (mb.VertexCount == 0) return;
             _held = mb.ToObject("Held " + id, transform.parent);
+        }
+
+        TrailRenderer _trail;
+
+        /// <summary>A pale streak from the head of a weapon or tool while it swings (none for the hammer).</summary>
+        void Trail(string id)
+        {
+            _trail = null;
+            if (id == "hammer" || Materials.Additive == null) return;
+            var b = ModelRegistry.RendererBounds(_held);
+            var tip = new GameObject("Trail").transform;
+            tip.SetParent(_held.transform, false);
+            float top = _held.transform.InverseTransformPoint(b.center).y + b.extents.y * 0.75f;
+            tip.localPosition = new Vector3(0, top, 0);
+            _trail = tip.gameObject.AddComponent<TrailRenderer>();
+            _trail.sharedMaterial = Materials.Additive;
+            _trail.time = 0.14f;
+            _trail.minVertexDistance = 0.04f;
+            _trail.widthCurve = new AnimationCurve(new Keyframe(0, 0.16f), new Keyframe(1, 0));
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.97f, 0.88f), 0), new GradientColorKey(new Color(0.8f, 0.85f, 0.9f), 1) },
+                      new[] { new GradientAlphaKey(0.55f, 0), new GradientAlphaKey(0, 1) });
+            _trail.colorGradient = g;
+            _trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _trail.receiveShadows = false;
+            _trail.emitting = false;
         }
 
         /// <summary>
@@ -372,6 +398,7 @@ namespace LastTide.Game
             }
             _held.transform.rotation = rot;
             _held.transform.position = _handR.position + fore * 0.04f - (rot * Vector3.up) * 0.14f;
+            if (_trail != null) _trail.emitting = _swing >= 0.12f && _swing <= 0.62f;   // the fast part of the blow
         }
 
         float _carry, _uncock;

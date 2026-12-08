@@ -24,9 +24,25 @@ namespace LastTide.Game
             p.Model = model;
             p._art = CharacterArt.TryCreate(model, go.transform);
             var def = Season.Pets.Find(d => d.Model == model);
-            if (p._art != null) FitHeight(p._art.gameObject, def != null ? def.Height : 0.6f);
+            if (p._art != null) { FitHeight(p._art.gameObject, def != null ? def.Height : 0.6f); Coat(p._art.gameObject); }
             Instance = p;
             return p;
+        }
+
+        /// <summary>
+        /// The free animals are low-poly and flat-shaded, which looked like painted plastic next to the scanned
+        /// castaway: their normals are smoothed on import (`Editor/ArtImport.cs`) and they're drawn with the
+        /// vertex-lit shader's fur mode (wrapped light, a soft sheen at the silhouette).
+        /// </summary>
+        public static void Coat(GameObject art)
+        {
+            foreach (var r in art.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                    if (mats[i] != null && mats[i].shader != null && mats[i].shader.name == "LastTide/VertexLit") mats[i] = Materials.Fur;
+                r.sharedMaterials = mats;
+            }
         }
 
         /// <summary>The free animals come in at odd scales: size one by its skeleton in the idle pose.</summary>

@@ -74,6 +74,13 @@ namespace LastTide.EditorTools
             mi.meshCompression = ModelImporterMeshCompression.Medium;
             mi.importNormals = ModelImporterNormals.Import;
             mi.importTangents = ModelImporterTangents.CalculateMikk;
+            // The pets (Season.Pets) are flat-shaded low-poly: smooth them so they sit beside the scans (Pet.Coat).
+            if (assetPath.StartsWith(Models + "People/") && (file == "shiba" || file == "husky" || file == "fox" || file == "wolf"))
+            {
+                mi.importNormals = ModelImporterNormals.Calculate;
+                mi.normalSmoothingSource = ModelImporterNormalSmoothingSource.FromAngle;
+                mi.normalSmoothingAngle = 180;
+            }
         }
 
         /// <summary>The shared humanoid clips: loops loop, everything stays in place (the game moves the body).</summary>

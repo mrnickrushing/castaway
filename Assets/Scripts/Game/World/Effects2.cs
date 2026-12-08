@@ -86,4 +86,18 @@ namespace LastTide.Game
             }
         }
     }
+
+    /// <summary>A flame's light: wavers in brightness and shifts a few centimetres, never in step with its neighbours.</summary>
+    public sealed class Flicker : MonoBehaviour
+    {
+        Light _l; float _base, _seed; Vector3 _home;
+        public static void On(Light l) { if (l != null && l.GetComponent<Flicker>() == null) l.gameObject.AddComponent<Flicker>(); }
+        void Awake() { _l = GetComponent<Light>(); _base = _l.intensity; _seed = Random.value * 100f; _home = transform.localPosition; }
+        void Update()
+        {
+            float t = Time.time * 7f + _seed;
+            _l.intensity = _base * (0.82f + 0.3f * Mathf.PerlinNoise(t, 0.37f) + 0.06f * Mathf.Sin(t * 3.1f));
+            transform.localPosition = _home + new Vector3(Mathf.PerlinNoise(t * 0.6f, 5.3f) - 0.5f, 0, Mathf.PerlinNoise(9.1f, t * 0.6f) - 0.5f) * 0.08f;
+        }
+    }
 }

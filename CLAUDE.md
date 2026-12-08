@@ -250,7 +250,19 @@ setting only.
   the round close; import rules (borders, no mips) in `Editor/ArtImport.cs`. Disabled buttons grey out; USE/SPLIT/DROP
   are off with nothing picked (`Hud.InvButtonStates`). The corner badge is the castaway's face (`Hud.CoachSprite`)
   with a level tab, over a dark plate behind the name and meters.
-- Shaders in `Resources/Shaders` (`LastTide/VertexLit`, `Terrain`, `Water`, `Ring`, `Ghost`, `Additive`).
+- Effects and life (audit wave 5): enemies flash bright when struck (`Enemy.Flash`, a property block on their
+  renderers), kick up sand, and heavy blows and kills kick the camera; weapons leave a pale streak through the fast
+  part of a swing (`SurvivorArt.Trail`); chopping throws chips and shakes leaves from the crown (`BuildFx.Leaves`),
+  mining throws sparks and grit; what's picked up arcs into the BAG button (`Hud.FlyToBag`). Torches, the pirate fire
+  and the lighthouse lantern flicker (`Flicker.On(light)`; the campfire and signal lamp drive their own). Fireflies
+  round the campfire after dark (`FxKind.Fireflies`, additive `Materials.Additive`); little crabs on the wet sand that
+  scuttle off when the castaway comes near (`World/BeachCrabs.cs`, own dice, scenery only); the sea glitters along
+  the sun's path (`Water.shader`). Foliage (`Shaders/Foliage.shader`, made by `ModelRegistry.Foliage`): palms, the
+  scans' cut-out leaf slots (never the cast: their cut-out slots are whole bodies) and the grass are lit on both faces
+  with light through the leaf and sway in the wind (the shadow and depth passes sway too); alpha coverage is kept in
+  the small mipmaps. The pets are smoothed on import and drawn in the vertex-lit shader's fur mode (`Pet.Coat`).
+  `island_tree_02_far` has almost no leaves: zoomed right out the jungle trees look bare (open).
+- Shaders in `Resources/Shaders` (`LastTide/VertexLit`, `Terrain`, `Water`, `Foliage`, `Ring`, `Ghost`, `Additive`).
 
 ## Verify every change in the real Editor
 

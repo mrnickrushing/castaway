@@ -47,6 +47,7 @@ namespace LastTide.Game
             // The scanned blades are pale and dry; a fresher green to match the island's grass.
             g._mat = new Material(mat) { name = "Grass", enableInstancing = true };
             g._mat.SetColor("_BaseColor", new Color(0.72f, 0.95f, 0.55f));
+            if (g._mat.HasProperty("_Wind")) { g._mat.SetFloat("_Wind", 70f); g._mat.SetFloat("_Translucency", 0.3f); g._mat.SetFloat("_Smoothness", 0.05f); }   // blades lean and ripple (Foliage shader)
             g._mesh = Clump();
             var rng = new System.Random(seed);
             float reach = Island.Radius * 1.15f;

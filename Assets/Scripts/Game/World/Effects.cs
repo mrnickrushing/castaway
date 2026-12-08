@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace LastTide.Game
 {
-    public enum FxKind { Chimney, Steam, Exhaust, Dust, Spray, Sparkle }
+    public enum FxKind { Chimney, Steam, Exhaust, Dust, Spray, Sparkle, Fireflies }
 
     /// <summary>Particle systems configured entirely from code.</summary>
     public static class Fx
@@ -84,6 +84,18 @@ namespace LastTide.Game
                     c0 = new Color(0.8f, 0.92f, 1f, 0.8f); c1 = new Color(0.8f, 0.92f, 1f, 0.1f);
                     size.size = new ParticleSystem.MinMaxCurve(1, Curve(1f, 1f));
                     break;
+                case FxKind.Fireflies:
+                    // Slow green-gold points drifting round the camp after dark (the rate is set by the night).
+                    main.startLifetime = new ParticleSystem.MinMaxCurve(3f, 6f);
+                    main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.4f);
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.2f, 0.34f);
+                    main.maxParticles = 60;
+                    shape.shapeType = ParticleSystemShapeType.Sphere; shape.radius = 7f;
+                    emission.rateOverTime = 0;
+                    var noise = ps.noise; noise.enabled = true; noise.strength = 0.6f; noise.frequency = 0.35f; noise.scrollSpeed = 0.2f;
+                    c0 = new Color(0.85f, 1f, 0.45f, 1f); c1 = new Color(1f, 0.9f, 0.4f, 0f);
+                    size.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.4f), new Keyframe(0.2f, 1), new Keyframe(0.5f, 0.6f), new Keyframe(0.7f, 1), new Keyframe(1, 0.3f)));
+                    break;
                 case FxKind.Sparkle:
                     main.loop = false;
                     main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.1f);
@@ -107,7 +119,7 @@ namespace LastTide.Game
                     break;
             }
             main.startColor = c0;
-            var w = kind == FxKind.Spray || kind == FxKind.Sparkle ? Vector3.zero : Wind;
+            var w = kind == FxKind.Spray || kind == FxKind.Sparkle || kind == FxKind.Fireflies ? Vector3.zero : Wind * (kind == FxKind.Fireflies ? 0 : 1);
             vel.x = new ParticleSystem.MinMaxCurve(w.x);
             vel.y = new ParticleSystem.MinMaxCurve(0);
             vel.z = new ParticleSystem.MinMaxCurve(w.z);
@@ -119,7 +131,7 @@ namespace LastTide.Game
             col.color = g;
 
             var r = go.GetComponent<ParticleSystemRenderer>();
-            r.sharedMaterial = Materials.Smoke;
+            r.sharedMaterial = kind == FxKind.Fireflies ? (Materials.Additive ?? Materials.Smoke) : Materials.Smoke;
             r.renderMode = ParticleSystemRenderMode.Billboard;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;

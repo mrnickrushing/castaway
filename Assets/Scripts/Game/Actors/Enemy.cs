@@ -69,6 +69,32 @@ namespace LastTide.Game
             return best;
         }
 
+        float _flash;
+        Renderer[] _rends;
+        static MaterialPropertyBlock _flashBlock;
+
+        /// <summary>The body goes bright for a moment when struck (a hit flash), whatever shader its art uses.</summary>
+        void Flash(float seconds) { _flash = seconds; SetFlash(true); }
+
+        void SetFlash(bool on)
+        {
+            if (_rends == null)
+            {
+                var all = GetComponentsInChildren<Renderer>(true);
+                var keep = new System.Collections.Generic.List<Renderer>();
+                foreach (var r in all)
+                    if (r.sharedMaterial != null && !r.sharedMaterial.shader.name.Contains("Ring") && !(r is ParticleSystemRenderer)) keep.Add(r);
+                _rends = keep.ToArray();
+            }
+            if (_flashBlock == null)
+            {
+                _flashBlock = new MaterialPropertyBlock();
+                var hot = new Color(2.4f, 2.1f, 1.9f, 1f);
+                _flashBlock.SetColor("_BaseColor", hot); _flashBlock.SetColor("_Color", hot);
+            }
+            foreach (var r in _rends) if (r != null) r.SetPropertyBlock(on ? _flashBlock : null);
+        }
+
         /// <summary>A blow from the castaway (<paramref name="weapon"/>: the item held, null for fists) or a companion ("bite").</summary>
         public void Hit(int dmg, Vector3 from, string weapon = null)
         {
@@ -77,6 +103,9 @@ namespace LastTide.Game
             if (!_angry) _alertAt = Time.time;
             _angry = true;
             _punch = 1;
+            Flash(dmg >= 20 || _health <= 0 ? 0.12f : 0.08f);
+            BuildFx.Dust(transform.position, 0.5f, _health <= 0 ? 12 : 5);                  // kicked-up sand under the blow
+            if (weapon != "bite" && (dmg >= 20 || _health <= 0)) CameraRig.Shake(_health <= 0 ? 0.22f : 0.14f);   // heavy blows kick the camera
             var push = transform.position - from; push.y = 0;
             if (push.sqrMagnitude > 0.001f) transform.position = Step(transform.position, push.normalized * 0.45f);
             Burst.Hit(transform.position + Vector3.up * 0.7f, _def.Id == "skeleton" ? new Color(0.85f, 0.85f, 0.8f) : new Color(0.55f, 0.12f, 0.08f));
@@ -226,6 +255,7 @@ namespace LastTide.Game
             // Gathering itself: crouches a little, as if to spring. Hit: a quick squash that springs back.
             float w = _windup >= 0 ? Mathf.SmoothStep(0, 1, Mathf.Min(1, _windup * 1.6f)) : 0;
             _punch = Mathf.MoveTowards(_punch, 0, dt * 7f);
+            if (_flash > 0) { _flash -= Time.unscaledDeltaTime; if (_flash <= 0) SetFlash(false); }
             float p = Mathf.Sin(_punch * Mathf.PI) * 0.12f;
             transform.localScale = new Vector3(1 + 0.06f * w + p, 1 - 0.1f * w - p, 1 + 0.06f * w + p);
         }

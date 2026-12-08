@@ -163,6 +163,12 @@ namespace LastTide.Game
             if (_mats.TryGetValue(key, out m)) return m;
             var albedo = Resources.Load<Texture2D>("Models/" + key + "_albedo");
             var template = Resources.Load<Material>("Models/ArtLit");
+            if (albedo != null && category == "Trees")
+            {
+                // Palms: fronds lit on both faces, glowing with the sun behind them, swaying in the wind.
+                m = Foliage(id, albedo, new Color(1.1f, 1.08f, 1.02f), Resources.Load<Texture2D>("Models/" + key + "_normal"), false, 0.22f, 1f, 0.35f);
+                if (m != null) { _mats[key] = m; return m; }
+            }
             if (albedo != null && template != null)
             {
                 m = new Material(template) { name = id };
@@ -189,6 +195,27 @@ namespace LastTide.Game
                 m.enableInstancing = true;
             }
             _mats[key] = m;
+            return m;
+        }
+
+        /// <summary>
+        /// A <c>LastTide/Foliage</c> material (two-sided lighting, light through the leaf, wind sway), or null if the
+        /// shader is missing. <paramref name="wind"/> 0 keeps it still.
+        /// </summary>
+        public static Material Foliage(string name, Texture2D albedo, Color tint, Texture2D normal, bool clip, float smooth, float wind, float translucency)
+        {
+            var sh = Shader.Find("LastTide/Foliage");
+            if (sh == null) return null;
+            var m = new Material(sh) { name = name, enableInstancing = true };
+            m.SetTexture("_BaseMap", albedo);
+            m.SetColor("_BaseColor", tint);
+            if (normal != null) { m.SetTexture("_BumpMap", normal); m.SetFloat("_HasNormal", 1); }
+            m.SetFloat("_AlphaClip", clip ? 1 : 0);
+            m.SetFloat("_Cutoff", 0.45f);
+            m.SetFloat("_Smoothness", smooth);
+            m.SetFloat("_Wind", wind);
+            m.SetFloat("_Translucency", translucency);
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
             return m;
         }
 
@@ -279,7 +306,14 @@ namespace LastTide.Game
                         if (ms != null) { m.SetTexture("_MetallicGlossMap", ms); m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetFloat("_Smoothness", 0.85f); }
                         var n = s.normal ? Resources.Load<Texture2D>(dir + "tex/" + s.name + "_normal") : null;
                         if (n != null) { m.SetTexture("_BumpMap", n); m.SetFloat("_BumpScale", 1f); m.EnableKeyword("_NORMALMAP"); }
-                        if (s.alpha)
+                        if (s.alpha && alb != null && category == Scan)   // not the cast: their cut-out slots are whole bodies
+                        {
+                            // Leaves, ferns, grass and sails: cut out, both faces lit, light through them; plants sway.
+                            bool sail = s.name.ToLowerInvariant().Contains("sail") || s.name.ToLowerInvariant().Contains("cloth");
+                            var f = Foliage(s.name, alb, new Color(1.06f, 1.05f, 1.02f), n, true, Mathf.Min(s.smooth >= 0 ? s.smooth : 0.2f, 0.2f), sail ? 0 : 0.6f, sail ? 0.45f : 0.6f);
+                            if (f != null) m = f;
+                        }
+                        if (s.alpha && m.shader.name != "LastTide/Foliage")
                         {
                             // Leaves and sails: cut out, both sides drawn.
                             m.SetFloat("_AlphaClip", 1); m.SetFloat("_Cutoff", 0.45f); m.EnableKeyword("_ALPHATEST_ON");

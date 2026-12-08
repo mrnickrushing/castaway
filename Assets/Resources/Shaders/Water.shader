@@ -112,6 +112,17 @@ Shader "LastTide/Water"
                 half4 spec = UniversalFragmentPBR(inputData, s);             // sun glints and the sky's reflection
                 float edge = saturate(thick * 3);                             // no hard line where water meets sand
                 float3 col = water + spec.rgb * (0.35 + fres * 0.9) * edge;
+                // Glitter: from the game's high camera the sun's own highlight is rarely in view, so small facets of the
+                // chop catch it as twinkles that gather along the sun's path (and sparsely everywhere by day).
+                Light sun = GetMainLight();
+                float2 guv = i.positionWS.xz * 1.1;
+                float g1 = SAMPLE_TEXTURE2D(_WaveTex, sampler_WaveTex, guv + _Time.y * float2(0.13, 0.07)).r;
+                float g2 = SAMPLE_TEXTURE2D(_WaveTex, sampler_WaveTex, guv * 1.37 - _Time.y * float2(0.09, 0.15)).r;
+                float3 mirror = reflect(-view, float3(0, 1, 0));
+                float path = 0.12 + 0.88 * pow(saturate(dot(mirror, sun.direction)), 5);
+                float glitter = smoothstep(0.82, 0.95, g1) * smoothstep(0.6, 0.85, g2) * path;
+                glitter *= saturate(sun.direction.y * 3) * edge * smoothstep(0.05, 0.25, depth) * (1 - saturate(foam * 2)) * (1 - far);
+                col += sun.color * glitter * 2.4;
                 // Foam along the shore and flecks out deep, lit by the sun and sky.
                 float3 foamCol = float3(0.92, 0.95, 0.95) * (_MainLightColor.rgb * 0.8 + SampleSH(float3(0, 1, 0)));
                 float foamT = saturate(foam * 0.55 + flecks + smoothstep(0.12, 0.0, thick) * smoothstep(0.5, 0.75, foamNoise) * 0.5);
