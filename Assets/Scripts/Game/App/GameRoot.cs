@@ -329,6 +329,9 @@ namespace LastTide.Game
             G.Session.State.px = p.x; G.Session.State.pz = p.z;
             if (Pet.Instance != null) Pet.Instance.Place(p + new Vector3(1.5f, 0, -1.5f));
             Hud.Instance.Toast(to.Name);
+            // Every landing used to open on the raft and blank sand: open on the island's landmark (its centre where
+            // there's none) and ease down to the castaway. Home is the camp itself.
+            if (!to.Home) CameraRig.Instance.Flyover(Island.Landmark);
             Save();
             // Destroying the old island leaves the meshes and materials it made at runtime (rings, stumps, terrain)
             // alive: once it is gone at the end of this frame, unload them behind the loading screen (~80 MB a lap

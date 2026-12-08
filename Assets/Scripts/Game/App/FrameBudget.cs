@@ -26,6 +26,19 @@ namespace LastTide.Game
         /// <summary>The 3D view's resolution as a share of the screen's (1 in the Editor).</summary>
         public static float Scale { get; private set; } = 1f;
 
+        /// <summary>Grass density on this device: phones plant two thirds of it (it was the biggest cost on a phone,
+        /// measured at 23-38 fps), iPads four fifths; the Editor all of it.</summary>
+        public static float GrassScale
+        {
+            get
+            {
+                if (Application.isEditor || !Application.isMobilePlatform) return 1f;
+                return SystemInfo.deviceModel.StartsWith("iPad") || Mathf.Min(Screen.width, Screen.height) / Mathf.Max(1f, Screen.dpi) > 4f ? 0.8f : 0.65f;
+            }
+        }
+
+        bool _aoOff;
+
         float _ceiling = 1f, _sum, _slowFor, _quickFor;
         int _frames;
 
@@ -42,6 +55,10 @@ namespace LastTide.Game
             int wide = Mathf.Max(Screen.width, Screen.height);
             _ceiling = Mathf.Clamp(2000f / Mathf.Max(1, wide), Floor, 1f);
             SetScale(_ceiling);
+            // Shadows reach 32 m on a device (50 in the Editor): the camera sees about 40 m at the usual zoom, and the
+            // far cascades were drawn for nothing.
+            var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (urp != null) urp.shadowDistance = 32f;
         }
 
         void Update()
@@ -56,6 +73,7 @@ namespace LastTide.Game
             else { _slowFor = 0; _quickFor = 0; }
             // Two slow seconds lower it; twenty steady ones raise it (so it doesn't hunt up and down).
             if (_slowFor >= 2f && Scale > Floor + 0.001f) { SetScale(Scale - Step); _slowFor = 0; }
+            else if (_slowFor >= 4f && !_aoOff) { _aoOff = true; Ambient(false); _slowFor = 0; }   // at the floor and still slow
             else if (_quickFor >= 20f && Scale < _ceiling - 0.001f) { SetScale(Scale + Step); _quickFor = 0; }
         }
 
@@ -64,6 +82,19 @@ namespace LastTide.Game
             Scale = Mathf.Clamp(s, Floor, 1f);
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if (urp != null) urp.renderScale = Scale;
+        }
+
+        /// <summary>Turns the renderer's screen-space ambient occlusion on or off (the last thing a slow phone drops).</summary>
+        static void Ambient(bool on)
+        {
+            var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (urp == null) return;
+            var f = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            if (!(f?.GetValue(urp) is ScriptableRendererData[] list)) return;
+            foreach (var data in list)
+                if (data != null)
+                    foreach (var feat in data.rendererFeatures)
+                        if (feat != null && feat.GetType().Name.Contains("AmbientOcclusion")) feat.SetActive(on);
         }
 
         void OnApplicationPause(bool paused)

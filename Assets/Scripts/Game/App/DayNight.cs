@@ -3,9 +3,10 @@ using UnityEngine;
 namespace LastTide.Game
 {
     /// <summary>
-    /// Light through the day: warm morning, white noon, a golden dusk, then a deep blue moonlit night where fires,
+    /// Light through the day: warm morning, bright noon, a long golden hour, then a deep blue moonlit night where fires,
     /// torches and the furnace glow; dawn breaks pink. Drives the sun (the moon at night), ambient light, fog, the
-    /// clear colour and the world shader's night glow from <see cref="LastTide.Core.Session.DayPhase"/>.
+    /// clear colour and the world shader's night glow from <see cref="LastTide.Core.Session.DayPhase"/>. Each island
+    /// has its own day grade and haze (<see cref="Looks"/>), so no two landings look alike.
     /// </summary>
     public sealed class DayNight : MonoBehaviour
     {
@@ -13,13 +14,43 @@ namespace LastTide.Game
         Light _sun, _halo;
         public float Night { get; private set; }   // 0 day .. 1 full night
 
-        static readonly Color SunDay = new Color(1f, 0.95f, 0.84f), SunGold = new Color(1f, 0.68f, 0.4f), Moon = new Color(0.55f, 0.65f, 1f);
-        internal static readonly Color SkyDay = new Color(0.5f, 0.62f, 0.78f), SkyNight = new Color(0.2f, 0.28f, 0.55f);
-        internal static readonly Color EqDay = new Color(0.45f, 0.5f, 0.44f), EqNight = new Color(0.12f, 0.17f, 0.34f);
+        static readonly Color SunDay = new Color(1f, 0.94f, 0.8f), SunGold = new Color(1f, 0.64f, 0.34f), SunDawn = new Color(1f, 0.72f, 0.66f), Moon = new Color(0.55f, 0.65f, 1f);
+        internal static readonly Color SkyDay = new Color(0.54f, 0.67f, 0.86f), SkyNight = new Color(0.2f, 0.28f, 0.55f);
+        internal static readonly Color EqDay = new Color(0.5f, 0.55f, 0.48f), EqNight = new Color(0.12f, 0.17f, 0.34f);
         internal static readonly Color GroundDay = new Color(0.36f, 0.32f, 0.26f), GroundNight = new Color(0.04f, 0.05f, 0.1f);
         static readonly Color FogDay = new Color(0.62f, 0.8f, 0.86f), FogDusk = new Color(0.86f, 0.6f, 0.5f), FogNight = new Color(0.05f, 0.08f, 0.16f);
 
-        UnityEngine.Rendering.Volume _grade;
+        UnityEngine.Rendering.Volume _grade, _day, _gold;
+#if LASTTIDE_URP
+        UnityEngine.Rendering.Universal.ColorAdjustments _dayCa;
+        UnityEngine.Rendering.Universal.WhiteBalance _dayWb;
+#endif
+        string _lookFor;
+        Look _look;
+
+        /// <summary>An island's day grade: exposure, saturation, a colour filter, white balance and its haze.</summary>
+        struct Look
+        {
+            public float Exposure, Saturation, Temperature, Tint;
+            public Color Filter, Fog;
+            public Look(float exposure, float saturation, float temperature, float tint, Color filter, Color fog)
+            { Exposure = exposure; Saturation = saturation; Temperature = temperature; Tint = tint; Filter = filter; Fog = fog; }
+        }
+
+        static Look Looks(string location)
+        {
+            switch (location)
+            {
+                case "grove": return new Look(0.12f, 14, 2, -6, new Color(0.96f, 1.02f, 0.93f), new Color(0.6f, 0.82f, 0.74f));     // lush green
+                case "shore": return new Look(0.2f, 6, -2, 0, new Color(1f, 1f, 0.98f), new Color(0.7f, 0.84f, 0.9f));             // wide and bright
+                case "ridge": return new Look(0.26f, -4, -4, 0, new Color(1f, 1f, 1.02f), new Color(0.82f, 0.86f, 0.9f));          // pale limestone glare
+                case "pier": return new Look(0.12f, 6, -6, 0, new Color(0.97f, 1f, 1.03f), new Color(0.62f, 0.78f, 0.88f));        // fresh sea air
+                case "lighthouse": return new Look(0.08f, 2, -10, 2, new Color(0.95f, 0.99f, 1.05f), new Color(0.66f, 0.76f, 0.86f)); // cool and windswept
+                case "cave": return new Look(-0.02f, -6, -14, -4, new Color(0.9f, 1f, 1.02f), new Color(0.44f, 0.64f, 0.66f));     // cold teal
+                case "pirates": return new Look(0.06f, 4, 14, 4, new Color(1.04f, 0.95f, 0.86f), new Color(0.8f, 0.66f, 0.52f));   // smoky orange
+                default: return new Look(0.16f, 8, 4, 0, new Color(1.01f, 0.99f, 0.95f), new Color(0.64f, 0.82f, 0.88f));           // Wreck Cove: warm tropical
+            }
+        }
 
         public static DayNight Create(Light sun)
         {
@@ -49,6 +80,30 @@ namespace LastTide.Game
             ca.colorFilter.Override(new Color(0.86f, 0.9f, 1f));
             d._grade.profile = prof;
             d._grade.weight = 0;
+
+            // The island's day grade (weighted by daylight) and the golden hour's (weighted by dusk and dawn).
+            var dgo = new GameObject("Day grading");
+            dgo.transform.SetParent(sun.transform.parent, false);
+            d._day = dgo.AddComponent<UnityEngine.Rendering.Volume>();
+            d._day.isGlobal = true; d._day.priority = 1;
+            var dprof = ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>();
+            d._dayCa = dprof.Add<UnityEngine.Rendering.Universal.ColorAdjustments>(true);
+            d._dayWb = dprof.Add<UnityEngine.Rendering.Universal.WhiteBalance>(true);
+            d._day.profile = dprof;
+            var ggo = new GameObject("Golden hour");
+            ggo.transform.SetParent(sun.transform.parent, false);
+            d._gold = ggo.AddComponent<UnityEngine.Rendering.Volume>();
+            d._gold.isGlobal = true; d._gold.priority = 2;
+            var gprof = ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>();
+            var gca = gprof.Add<UnityEngine.Rendering.Universal.ColorAdjustments>(true);
+            gca.saturation.Override(12f);
+            gca.postExposure.Override(0.32f);
+            gca.colorFilter.Override(new Color(1f, 0.93f, 0.84f));
+            var gwb = gprof.Add<UnityEngine.Rendering.Universal.WhiteBalance>(true);
+            gwb.temperature.Override(16f);
+            gwb.tint.Override(6f);
+            d._gold.profile = gprof;
+            d._gold.weight = 0;
 #endif
             Instance = d;
             return d;
@@ -60,26 +115,33 @@ namespace LastTide.Game
             if (s == null) return;
             // The map is always drawn by day.
             float p = GameRoot.Instance != null && GameRoot.Instance.OnMap ? 0.3f : s.DayPhase;
-            // night: 0 through the day, ramps up over dusk (0.6-0.68), 1 at night, back to 0 over dawn (0.95-1.0).
-            float night = p < 0.6f ? 0 : p < 0.68f ? (p - 0.6f) / 0.08f : p < 0.95f ? 1 : 1 - (p - 0.95f) / 0.05f;
+            // night: 0 through the day, ramps up after the golden hour (0.63-0.7), 1 at night, back to 0 over dawn
+            // (0.95-1.0). The golden hour builds from 0.5 to its peak at 0.61, a good minute and a half of a 12-minute day.
+            float night = p < 0.63f ? 0 : p < 0.7f ? (p - 0.63f) / 0.07f : p < 0.95f ? 1 : 1 - (p - 0.95f) / 0.05f;
             night = night * night * (3 - 2 * night);
-            float dusk = Mathf.Clamp01(1 - Mathf.Abs(p - 0.62f) / 0.07f) + Mathf.Clamp01(1 - Mathf.Abs(p - 0.02f) / 0.05f) * 0.8f;
+            float eve = p < 0.5f ? 0 : p < 0.61f ? (p - 0.5f) / 0.11f : Mathf.Clamp01(1 - (p - 0.61f) / 0.08f);
+            float dawn = Mathf.Clamp01(1 - Mathf.Abs(p - 0.02f) / 0.06f) + Mathf.Clamp01(1 - Mathf.Abs(p - 1.02f) / 0.06f);
+            eve = eve * eve * (3 - 2 * eve);
+            float dusk = Mathf.Max(eve, dawn * 0.85f);
             Night = night;
+            string here = Island.Location != null ? Island.Location.Id : "home";
+            if (here != _lookFor) { _lookFor = here; _look = Looks(here); }
 
             // The sun crosses the sky by day; the moon rides high and cold at night.
             float dayT = Mathf.Clamp01(p / 0.66f);
-            float elev = Mathf.Lerp(Mathf.Sin(dayT * Mathf.PI) * 55 + 12, 50, night);
+            float elev = Mathf.Lerp(Mathf.Max(Mathf.Sin(dayT * Mathf.PI) * 55 + 12, 20), 50, night);   // never so low the island is all shadow
             float yaw = Mathf.Lerp(-80 + dayT * 160, 30, night);
             _sun.transform.rotation = Quaternion.Euler(elev, yaw, 0);
-            var dayCol = Color.Lerp(SunDay, SunGold, Mathf.Clamp01(dusk));
+            var dayCol = Color.Lerp(SunDay, eve >= dawn ? SunGold : SunDawn, Mathf.Clamp01(dusk));
             _sun.color = Color.Lerp(dayCol, Moon, night);
-            _sun.intensity = Mathf.Lerp(1.75f - dusk * 0.3f, 0.85f, night);
-            _sun.shadowStrength = Mathf.Lerp(0.85f, 0.45f, night);
+            _sun.intensity = Mathf.Lerp(1.95f + dusk * 0.2f, 0.85f, night);
+            _sun.shadowStrength = Mathf.Lerp(0.85f - dusk * 0.2f, 0.45f, night);   // long evening shadows stay soft
 
-            RenderSettings.ambientSkyColor = Color.Lerp(Color.Lerp(SkyDay, new Color(0.8f, 0.6f, 0.55f), dusk * 0.5f), SkyNight, night);
-            RenderSettings.ambientEquatorColor = Color.Lerp(EqDay, EqNight, night);
+            RenderSettings.ambientSkyColor = Color.Lerp(Color.Lerp(SkyDay, new Color(0.78f, 0.6f, 0.62f), dusk * 0.55f), SkyNight, night);
+            RenderSettings.ambientEquatorColor = Color.Lerp(Color.Lerp(EqDay, new Color(0.74f, 0.6f, 0.52f), dusk * 0.6f), EqNight, night);
             RenderSettings.ambientGroundColor = Color.Lerp(GroundDay, GroundNight, night);
-            var fog = Color.Lerp(Color.Lerp(FogDay, FogDusk, dusk * 0.7f), FogNight, night);
+            var dayFog = GameRoot.Instance != null && GameRoot.Instance.OnMap ? FogDay : _look.Fog;
+            var fog = Color.Lerp(Color.Lerp(dayFog, FogDusk, dusk * 0.7f), FogNight, night);
             RenderSettings.fogColor = fog;
             if (CameraRig.Instance != null) CameraRig.Instance.Cam.backgroundColor = fog;
             var pl = Player.Instance;
@@ -92,6 +154,20 @@ namespace LastTide.Game
             }
             Shader.SetGlobalFloat("_NightGlow", night);
             if (_grade != null) _grade.weight = night;
+#if LASTTIDE_URP
+            if (_day != null)
+            {
+                bool map = GameRoot.Instance != null && GameRoot.Instance.OnMap;
+                var lk = map ? Looks("home") : _look;
+                _dayCa.postExposure.Override(lk.Exposure);
+                _dayCa.saturation.Override(lk.Saturation);
+                _dayCa.colorFilter.Override(lk.Filter);
+                _dayWb.temperature.Override(lk.Temperature);
+                _dayWb.tint.Override(lk.Tint);
+                _day.weight = (1 - night) * (1 - dusk * 0.5f);
+                _gold.weight = map ? 0 : dusk * (1 - night) * (eve >= dawn ? 1f : 0.7f);
+            }
+#endif
             Shader.SetGlobalColor("_GlowColor", new Color(1f, 0.75f, 0.4f));
         }
     }
