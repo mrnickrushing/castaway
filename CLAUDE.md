@@ -261,7 +261,9 @@ setting only.
   scans' cut-out leaf slots (never the cast: their cut-out slots are whole bodies) and the grass are lit on both faces
   with light through the leaf and sway in the wind (the shadow and depth passes sway too); alpha coverage is kept in
   the small mipmaps. The pets are smoothed on import and drawn in the vertex-lit shader's fur mode (`Pet.Coat`).
-  `island_tree_02_far` has almost no leaves: zoomed right out the jungle trees look bare (open).
+  `island_tree_02_far` keeps a third of the leaf cards whole, grown 1.5x (`Tools/blender/lod.py ... --cards leaves 0.3
+  1.5`; a plain collapse decimation melts flat cards and left the far trees bare). Fire (`Flames`): an upward cone of
+  stretched additive licks; `LastTide/Additive` has `_Boost` because particle colours clamp at 1.
 - Shaders in `Resources/Shaders` (`LastTide/VertexLit`, `Terrain`, `Water`, `Foliage`, `Ring`, `Ghost`, `Additive`).
 
 ## Verify every change in the real Editor

@@ -9,7 +9,7 @@ namespace LastTide.Game
 
         public static ParticleSystem Create(Transform parent, Vector3 localPos)
         {
-            if (_mat == null) { _mat = new Material(Shader.Find("LastTide/Additive")) { mainTexture = Materials.SoftCircle }; }
+            if (_mat == null) { _mat = new Material(Shader.Find("LastTide/Additive")) { mainTexture = Materials.SoftCircle }; _mat.SetFloat("_Boost", 2.6f); }
             var go = new GameObject("Flames");
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localPos;
@@ -18,16 +18,20 @@ namespace LastTide.Game
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
             main.loop = true;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.8f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.2f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.6f, 1.05f);
-            main.maxParticles = 80;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.65f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 2.6f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.5f, 0.85f);
+            main.maxParticles = 120;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var em = ps.emission;
-            em.rateOverTime = 34;
+            em.rateOverTime = 60;
             var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Circle;
-            shape.radius = 0.35f;
+            // A narrow cone up from the bed of the fire (a Circle shape emits outward in its own plane, which spread
+            // the flames flat across the ground where the fire ring hid them).
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 9;
+            shape.radius = 0.3f;
+            main.gravityModifier = -0.15f;
             var size = ps.sizeOverLifetime;
             size.enabled = true;
             size.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 0.15f));
@@ -35,12 +39,16 @@ namespace LastTide.Game
             col.enabled = true;
             var g = new Gradient();
             // HDR colours (above 1) so the fire blooms and still reads as fire at night.
-            g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.85f, 0.4f), 0), new GradientColorKey(new Color(1f, 0.45f, 0.1f), 0.5f), new GradientColorKey(new Color(0.6f, 0.15f, 0.05f), 1) },
+            g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.9f, 0.55f), 0), new GradientColorKey(new Color(1f, 0.5f, 0.08f), 0.4f), new GradientColorKey(new Color(0.75f, 0.16f, 0.02f), 1) },
                 new[] { new GradientAlphaKey(0.0f, 0), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0.6f, 0.6f), new GradientAlphaKey(0, 1) });
             main.startColor = new Color(2.2f, 1.9f, 1.6f, 1);
             col.color = g;
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = _mat;
+            // Stretched along their rise, the soft dots become licks of flame instead of a haze.
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.lengthScale = 1.6f;
+            r.velocityScale = 0.12f;
             ps.Play();
             return ps;
         }
