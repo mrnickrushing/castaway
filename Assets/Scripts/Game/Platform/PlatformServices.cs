@@ -11,6 +11,7 @@ namespace LastTide.Game
         {
             Reminders.Clear();
             AppleAccount.Start();
+            GoogleSignIn.Start();
         }
 
         void Update() { AppleAccount.Update(); }

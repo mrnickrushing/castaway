@@ -159,6 +159,10 @@ namespace LastTide.Game
                 });
                 else Setting(ref y, "Back up your island with Google Play Games", "SIGN IN", () =>
                     PlayCloud.SignIn(ok => { if (!ok) Toast("Couldn't sign in to Google Play Games"); if (_helpOpen) RefreshHelp(); }));
+                // Sign in with Google: purchases follow the Google Account to any device.
+                if (GoogleSignIn.Active) Setting(ref y, "Signed in with Google: purchases follow your Google Account", "SIGN OUT", () => { GoogleSignIn.SignOut(); RefreshHelp(); });
+                else if (GoogleSignIn.Available) Setting(ref y, "Keep your purchases with your Google Account", "Sign in with Google", () =>
+                    GoogleSignIn.SignIn((ok, msg) => { if (!string.IsNullOrEmpty(msg)) Toast(msg); if (_helpOpen) RefreshHelp(); }));
             }
             else
             {
@@ -246,7 +250,7 @@ namespace LastTide.Game
         {
             Confirm("Delete your account?",
                 OnAndroid
-                ? "This erases your island, camp and backpack on this device and in your Google Play Games save, and gives the game a new anonymous statistics id. "
+                ? (GoogleSignIn.Active ? "This signs you out of Sign in with Google and erases" : "This erases") + " your island, camp and backpack on this device and in your Google Play Games save, and gives the game a new anonymous statistics id. "
                   + "Purchases stay with your Google Play account and come back with Restore purchases. This cannot be undone."
                 : "This signs you out of Sign in with Apple, unlinks your purchases and erases your island, camp and backpack on this device and in iCloud. "
                 + "Purchases come back with Restore purchases. This cannot be undone.\n<size=26>To remove the app from your Apple ID too: iPhone Settings > your name > Sign in with Apple.</size>",
@@ -258,6 +262,7 @@ namespace LastTide.Game
                     if (AppleAccount.SignedIn)
                         AppleAccount.Withdraw(removed => { if (!removed && Hud.Instance != null) Hud.Instance.Toast("To remove Last Tide from your Apple ID too: iPhone Settings > your name > Sign in with Apple"); });
                     AppleAccount.SignOut();
+                    GoogleSignIn.SignOut();
                     SaveSystem.Delete();
                     PlayerPrefs.DeleteAll();
                     PlayerPrefs.Save();
