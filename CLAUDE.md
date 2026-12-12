@@ -298,3 +298,10 @@ values), so Last Tide's jobs run there from the train repo's branch `codemagic/l
 (`Tools/appstore/iap.py`, creates the in-app purchases; safe to rerun). This repo's `codemagic.yaml` has the same
 workflows for the day the key is added to the castaway app. The plan has Mac mini M2 machines only; a Mac can take
 several minutes to free up. Only send TestFlight builds when asked.
+
+- **Sign in with Google (Android, optional)**: `Platform/GoogleSignIn.cs` + `Plugins/Android/IslandGoogle.java`
+  (Credential Manager; the answer is posted back to Unity's thread through its SynchronizationContext; libraries
+  in `Editor/GoogleSignInDependencies.xml`). It files purchases under the Google account in the store.
+  `ServerClient` is the OAuth web client "Last Tide sign-in (web)" in Google Cloud project
+  `rushingtech-lasttide-games`. Delete signs out of it. The stats worker's `/v1/account/apple` needs the secrets
+  `APPLE_SIGNIN_TEAM`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_P8`; `/v1/account/erase` deletes an install's statistics.
