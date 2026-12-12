@@ -63,7 +63,23 @@ namespace LastTide.Game
                 done(false, cancelled ? null : "Sign in with Apple failed. Please try again.");
             });
         }
+
+        /// <summary>Delete account, before signing out: fetches a one-time authorization code for the Apple ID in use
+        /// (Apple's quick sign-in, no form) and passes it to the server, which revokes Sign in with Apple for the
+        /// game. result(true) when Apple confirmed; false when it could not be done here.</summary>
+        public static void Withdraw(Action<bool> result)
+        {
+            if (_auth == null || !SignedIn) { result(false); return; }
+            string me = UserId;
+            _auth.QuickLogin(found =>
+            {
+                var id = found as IAppleIDCredential;
+                if (id == null || id.User != me || id.AuthorizationCode == null || id.AuthorizationCode.Length == 0) { result(false); return; }
+                Telemetry.DropAppleId(System.Text.Encoding.UTF8.GetString(id.AuthorizationCode), result);
+            }, failed => result(false));
+        }
 #else
+        public static void Withdraw(Action<bool> result) { result(false); }
         public static bool Supported { get { return false; } }
         public static void Start() { }
         public static void Update() { }

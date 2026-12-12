@@ -254,6 +254,9 @@ namespace LastTide.Game
                 {
                     bool sharing = Telemetry.Sharing;   // a "no" to statistics outlives the account
                     bool erased = CloudSave.Erase();
+                    // The server asks Apple to take the game off the Apple ID; the answer comes after the restart.
+                    if (AppleAccount.SignedIn)
+                        AppleAccount.Withdraw(removed => { if (!removed && Hud.Instance != null) Hud.Instance.Toast("To remove Last Tide from your Apple ID too: iPhone Settings > your name > Sign in with Apple"); });
                     AppleAccount.SignOut();
                     SaveSystem.Delete();
                     PlayerPrefs.DeleteAll();
