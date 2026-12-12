@@ -3,6 +3,11 @@
 // `wrangler d1 execute lasttide-stats --remote` (see README.md). No IPs or other request details are stored. A daily
 // cron removes events older than a year.
 
+// Delete account (Hud.Help): two more routes, both POST with a small JSON body.
+//   /v1/account/erase  {"clientUser": "<hashed install id>"}  every event from that install is deleted now
+//   /v1/account/apple  {"code": "<Sign in with Apple authorization code>"}  Apple is told to drop the game from the
+//                      player's Apple ID. Needs the secrets APPLE_SIGNIN_TEAM, APPLE_SIGNIN_KEY_ID, APPLE_SIGNIN_P8
+//                      (a Sign in with Apple key covering com.rushingtech.lasttide); answers "unavailable" without.
 const MAX_BODY = 64 * 1024, MAX_EVENTS = 50, MAX_KEYS = 40, MAX_STR = 160;
 const NAME = /^[A-Za-z][A-Za-z0-9._-]{0,63}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -11,6 +16,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === "/v1/health") return new Response("ok");
+    if (url.pathname.startsWith("/v1/account/")) return account(url.pathname.slice(12), req, env);
     if (url.pathname !== "/v1/events") return new Response("not found", { status: 404 });
     if (req.method !== "POST") return new Response("POST only", { status: 405 });
 
@@ -67,3 +73,47 @@ function check(e) {
 }
 
 function int(v) { const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; }
+
+// ---- Delete account ----
+
+async function account(what, req, env) {
+  if (req.method !== "POST") return new Response("POST only", { status: 405 });
+  const raw = await req.text();
+  let body = null;
+  if (raw.length <= 3000) { try { body = JSON.parse(raw); } catch { /* handled below */ } }
+  if (body === null || typeof body !== "object") return new Response("bad json", { status: 400 });
+
+  if (what === "erase") {
+    // The hashed id never leaves the install except in its own events, so holding it is the proof of ownership.
+    if (typeof body.clientUser !== "string" || !HEX64.test(body.clientUser)) return new Response("bad clientUser", { status: 422 });
+    await env.DB.prepare("DELETE FROM events WHERE user = ?").bind(body.clientUser).run();
+    return new Response("erased");
+  }
+  if (what === "apple") {
+    if (typeof body.code !== "string" || body.code.length < 8 || body.code.length > 1024) return new Response("bad code", { status: 422 });
+    const { APPLE_SIGNIN_TEAM: team, APPLE_SIGNIN_KEY_ID: kid, APPLE_SIGNIN_P8: p8 } = env;
+    if (!team || !kid || !p8) return new Response("unavailable", { status: 503 });
+    const ok = await dropFromAppleId(body.code, team, kid, p8).catch(() => false);
+    return new Response(ok ? "removed" : "apple said no", { status: ok ? 200 : 502 });
+  }
+  return new Response("not found", { status: 404 });
+}
+
+// Exchanges the code for a refresh token, then revokes it: that is what removes the game under
+// iPhone Settings > Sign in with Apple. True when Apple accepted both steps.
+async function dropFromAppleId(code, team, kid, p8) {
+  const app = "com.rushingtech.lasttide", apple = "https://appleid.apple.com";
+  const b64u = bytes => btoa(Array.from(new Uint8Array(bytes), b => String.fromCharCode(b)).join("")).replace(/[+/=]/g, c => ({ "+": "-", "/": "_", "=": "" }[c]));
+  const utf8 = text => new TextEncoder().encode(text);
+  const body = p8.split("\n").filter(line => !line.includes("-----")).join("").replace(/\s/g, "");
+  const signer = await crypto.subtle.importKey("pkcs8", Uint8Array.from(atob(body), c => c.charCodeAt(0)), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const issued = Math.floor(Date.now() / 1000);
+  const claims = b64u(utf8(JSON.stringify({ alg: "ES256", kid }))) + "." + b64u(utf8(JSON.stringify({ iss: team, iat: issued, exp: issued + 240, aud: apple, sub: app })));
+  const secret = claims + "." + b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, signer, utf8(claims)));
+  const ask = async (path, extra) => fetch(apple + path, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: app, client_secret: secret, ...extra }) });
+  const first = await ask("/auth/token", { grant_type: "authorization_code", code });
+  if (!first.ok) return false;
+  const { refresh_token: refresh } = await first.json();
+  if (typeof refresh !== "string" || !refresh) return false;
+  return (await ask("/auth/revoke", { token: refresh, token_type_hint: "refresh_token" })).ok;
+}

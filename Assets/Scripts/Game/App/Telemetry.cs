@@ -47,6 +47,10 @@ namespace LastTide.Game
         public static void Forget()
         {
             if (Instance == null) return;
+            // The server erases this install's events as well. Delete account has just wiped PlayerPrefs, so the id to
+            // erase is the one still in memory; it is written back under EraseKey until the server has answered.
+            PlayerPrefs.SetString(EraseKey, Instance._user);
+            Courier.StartCoroutine(EraseOnServer());
             Instance._queue.Clear();
             PlayerPrefs.DeleteKey(QueueKey);
             PlayerPrefs.SetString(IdKey, Guid.NewGuid().ToString("N"));
@@ -80,6 +84,69 @@ namespace LastTide.Game
             if (saved.Length > 0 && Sharing) _queue.AddRange(saved.Split('\n'));
             PlayerPrefs.DeleteKey(QueueKey);
             _sittingStart = Time.realtimeSinceStartup;
+            Courier.StartCoroutine(EraseOnServer());     // an erase asked for while offline
+        }
+
+        const string EraseKey = "telemetry.erase";
+        static string AccountUrl(string what) { return Endpoint.Substring(0, Endpoint.Length - "events".Length) + "account/" + what; }
+
+        static UnityWebRequest JsonPost(string url, string json)
+        {
+            var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST);
+            req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
+            req.downloadHandler = new DownloadHandlerBuffer();
+            req.SetRequestHeader("Content-Type", "application/json");
+            req.timeout = 20;
+            return req;
+        }
+
+        /// <summary>Delete account restarts the game, which destroys this component with the GameRoot it sits on:
+        /// the requests that must outlive that run on an object of their own.</summary>
+        sealed class Carrier : MonoBehaviour { }
+        static Carrier _courier;
+        static Carrier Courier
+        {
+            get
+            {
+                if (_courier == null)
+                {
+                    var go = new GameObject("TelemetryCourier");
+                    DontDestroyOnLoad(go);
+                    _courier = go.AddComponent<Carrier>();
+                }
+                return _courier;
+            }
+        }
+
+        static IEnumerator EraseOnServer()
+        {
+            string id = PlayerPrefs.GetString(EraseKey, "");
+            if (id.Length != 64 || Application.isEditor) yield break;
+            using (var req = JsonPost(AccountUrl("erase"), "{\"clientUser\":\"" + id + "\"}"))
+            {
+                yield return req.SendWebRequest();
+                if (req.responseCode != 200 && req.responseCode != 422) yield break;     // offline or busy: next launch
+                if (PlayerPrefs.GetString(EraseKey, "") == id) { PlayerPrefs.DeleteKey(EraseKey); PlayerPrefs.Save(); }
+            }
+        }
+
+        /// <summary>Delete account: the server tells Apple to drop the game from the player's Apple ID, using the
+        /// one-time code. result(true) when Apple did.</summary>
+        public static void DropAppleId(string code, Action<bool> result)
+        {
+            if (Application.isEditor || string.IsNullOrEmpty(code)) { result(false); return; }
+            Courier.StartCoroutine(DropApple(code, result));
+        }
+
+        static IEnumerator DropApple(string code, Action<bool> result)
+        {
+            var safe = new StringBuilder();
+            foreach (char c in code) if (c != '"' && c != '\\' && c >= ' ') safe.Append(c);
+            using (var req = JsonPost(AccountUrl("apple"), "{\"code\":\"" + safe + "\"}"))
+            {
+                yield return req.SendWebRequest();
+                result(req.responseCode == 200);
+            }
         }
 
         void Update()
