@@ -58,6 +58,8 @@ namespace LastTide.Game
 
         /// <summary>Back on the open island: leaving is asked, never assumed. LEAVE saves and puts the game behind the
         /// home screen; a second back answers NOT NOW.</summary>
+        RectTransform _leavePrompt;   // the world holds still while this question is up (Blocking)
+
         void AskRowAway()
         {
             if (LoadingScreen.Active || Cinema.Playing || StoryPlaying || _passOut > 0 || TutorialHolding) return;
@@ -75,6 +77,7 @@ namespace LastTide.Game
 #endif
                 Application.Quit();
             });
+            _leavePrompt = _confirm;
         }
     }
 }
