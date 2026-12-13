@@ -14,7 +14,7 @@ namespace LastTide.Game
         void UpdateBack()
         {
 #if UNITY_ANDROID
-            if (Input.GetKeyDown(KeyCode.Escape)) Back();
+            if (Input.GetKeyDown(KeyCode.Escape) && !Back()) AskRowAway();
 #endif
         }
 
@@ -55,5 +55,26 @@ namespace LastTide.Game
         }
 
         bool Closed() { Sfx.Play("click"); return true; }
+
+        /// <summary>Back on the open island: leaving is asked, never assumed. LEAVE saves and puts the game behind the
+        /// home screen; a second back answers NOT NOW.</summary>
+        void AskRowAway()
+        {
+            if (LoadingScreen.Active || Cinema.Playing || StoryPlaying || _passOut > 0 || TutorialHolding) return;
+            Confirm("LEAVE THE ISLAND?", "Your camp, your crafting and everything you carry are saved. The tide will wait.", "LEAVE", () =>
+            {
+                GameRoot.Instance.Save();
+#if UNITY_ANDROID && !UNITY_EDITOR
+                try
+                {
+                    using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                    using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                        if (activity.Call<bool>("moveTaskToBack", true)) return;
+                }
+                catch (System.Exception e) { Debug.LogWarning("row away: " + e.Message); }
+#endif
+                Application.Quit();
+            });
+        }
     }
 }
