@@ -17,9 +17,9 @@ LINE = os.path.join(BASE, "Assets", "Resources", "Fonts", "BarlowSemiCondensed-M
 
 LOG = [   # (App Store shot, headline, line under it)
     (1, "SURVIVE THE SHIPWRECK", "Gather, craft and build a camp on a wild tropical island"),
-    (3, "SAIL TO EIGHT ISLANDS", "Every island has its own coast, wildlife and loot that washes back in"),
+    (3, "SAIL TO EIGHT ISLANDS", "Every island has its own coast, wildlife and loot that returns after you leave"),
     (2, "FIGHT FOR THE ISLANDS", "Giant crabs, vipers, drowned smugglers and Red Jack's raiders"),
-    (4, "CRAFT TOOLS, WEAPONS AND GEAR", "From a rusty hatchet to iron harpoons and cutlasses"),
+    (4, "CRAFT TOOLS, WEAPONS AND GEAR", "From a rusty hatchet to an iron harpoon"),
     (6, "RESCUE THE SURVIVORS", "Follow the radio calls, and a story that ends with Red Jack"),
     (5, "EXPLORE BEACHES AND JUNGLE", "Day turns to night: sneak past danger or hold your ground"),
 ]
