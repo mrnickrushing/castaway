@@ -166,6 +166,7 @@ namespace LastTide.Game
         {
             public override void CustomerInfoReceived(Purchases.CustomerInfo info)
             {
+                if (Switching) return;      // mid-switch it may still be the outgoing account's; the switch delivers
                 // A purchase still being answered is delivered by its own callback: the receipt here can carry a different
                 // id for the same transaction, and granting it twice would be a double delivery.
                 var r = ToReceipts(info);
@@ -238,39 +239,59 @@ namespace LastTide.Game
 
         public void Receipts(Action<List<StoreReceipt>> done)
         {
-            if (!_booted) { done(null); return; }
+            if (!_booted || Switching) { done(null); return; }
+            int tide = _tide;
             _purchases.GetCustomerInfo((info, error) =>
             {
                 if (error != null) { Debug.LogWarning("[RevenueCat] customer info: " + error.Message); done(null); return; }
+                if (tide != _tide || Switching) { done(null); return; }     // the account changed while RevenueCat answered
                 done(ToReceipts(info));
             });
         }
+
+        // RevenueCat answers one log in/out at a time: a switch asked for during another waits, and only the newest
+        // wish is carried out. Answers from before an account change are dropped (_tide).
+        string _wanted; bool _switching; int _tide;
+        static bool Switching;
 
         public void Identify(string appUserId)
         {
             if (!_booted) { _pendingUser = appUserId; _hasPendingUser = true; return; }
             _hasPendingUser = false;
+            _wanted = appUserId;
+            _tide++;
+            if (_switching) return;
+            _switching = Switching = true;
+            Action after = () => { _switching = Switching = false; if (_wanted != appUserId) Identify(_wanted); };
             if (!string.IsNullOrEmpty(appUserId))
                 _purchases.LogIn(appUserId, (info, created, error) =>
                 {
+                    bool stale = _wanted != appUserId;
+                    after();
                     if (error != null) { Debug.LogWarning("[RevenueCat] log in: " + error.Message); return; }
+                    if (stale || G.Session == null) return;
                     G.Session.RestoreNonConsumables(info.AllPurchasedProductIdentifiers); // one-time items follow the account
                     LastTide.Game.Store.Deliver(ToReceipts(info));
                 });
+            else if (_purchases.IsAnonymous()) { after(); if (!Switching) LastTide.Game.Store.Reconcile(); }   // nobody to log out (RevenueCat calls that an error)
             else
                 _purchases.LogOut((info, error) =>
                 {
+                    bool stale = _wanted != appUserId;
+                    after();
                     if (error != null) { Debug.LogWarning("[RevenueCat] log out: " + error.Message); return; }
-                    LastTide.Game.Store.Deliver(ToReceipts(info));
+                    if (!stale) LastTide.Game.Store.Deliver(ToReceipts(info));
                 });
         }
 
         public void Restore(Action<int> done)
         {
-            if (!_booted) { done(0); return; }
+            if (!_booted || Switching) { done(0); return; }
+            int tide = _tide;
             _purchases.RestorePurchases((info, error) =>
             {
                 if (error != null) { done(0); return; }
+                if (tide != _tide || Switching || G.Session == null) { done(0); return; }   // signed out, switched or deleted meanwhile
                 done(G.Session.RestoreNonConsumables(info.AllPurchasedProductIdentifiers));
             });
         }

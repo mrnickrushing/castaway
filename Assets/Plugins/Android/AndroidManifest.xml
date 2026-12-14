@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Custom main manifest (ProjectSetup.ApplyAndroidSettings turns it on). Unity's template for Application Entry =
-     Activity, plus the notification permission Android 13+ asks for (Reminders.cs). Last Tide has no deep-link scheme
-     (the iOS build registers none). -->
+     Activity, plus the notification permission Android 13+ asks for (Reminders.cs). One link, Android only:
+     lasttide://bottle brings Sign in with Apple's answer back from the browser (AppleAccount.cs). -->
 <manifest
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -18,6 +18,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="lasttide" android:host="bottle" />
             </intent-filter>
             <meta-data android:name="unityplayer.UnityActivity" android:value="true" />
         </activity>

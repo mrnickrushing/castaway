@@ -12,9 +12,11 @@ namespace LastTide.Game
             Reminders.Clear();
             AppleAccount.Start();
             GoogleSignIn.Start();
+            // Signed in to neither: a log-out still owed when the game last closed is carried out now.
+            if (!AppleAccount.SignedIn && !GoogleSignIn.Active) Store.Current.Identify(null);
         }
 
-        void Update() { AppleAccount.Update(); }
+        void Update() { AppleAccount.Update(); GoogleSignIn.Update(); }
 
         void OnApplicationPause(bool paused)
         {

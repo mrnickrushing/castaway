@@ -53,6 +53,7 @@ namespace LastTide.Game
             Courier.StartCoroutine(EraseOnServer());
             Instance._queue.Clear();
             PlayerPrefs.DeleteKey(QueueKey);
+            if (!string.IsNullOrEmpty(_webOwed)) WebOwed = _webOwed;       // earlier deletions' revocations are still owed
             PlayerPrefs.SetString(IdKey, Guid.NewGuid().ToString("N"));
             PlayerPrefs.Save();
             Instance._user = Hash(PlayerPrefs.GetString(IdKey) + Salt);
@@ -85,6 +86,7 @@ namespace LastTide.Game
             PlayerPrefs.DeleteKey(QueueKey);
             _sittingStart = Time.realtimeSinceStartup;
             Courier.StartCoroutine(EraseOnServer());     // an erase asked for while offline
+            Courier.StartCoroutine(DropAppleWebOwed());   // and Android Apple sign-ins still to revoke
         }
 
         const string EraseKey = "telemetry.erase";
@@ -128,6 +130,65 @@ namespace LastTide.Game
                 if (req.responseCode != 200 && req.responseCode != 422) yield break;     // offline or busy: next launch
                 if (PlayerPrefs.GetString(EraseKey, "") == id) { PlayerPrefs.DeleteKey(EraseKey); PlayerPrefs.Save(); }
             }
+        }
+
+        const string WebDropKey = "telemetry.apple.web";   // refresh tokens of deleted Android sign-ins, one a line
+        static bool _droppingWeb;
+        static readonly Dictionary<string, Action<bool>> _webResults = new Dictionary<string, Action<bool>>();
+        // The owed list as last written, so Delete account's wipe of PlayerPrefs can't lose an earlier deletion's.
+        static string _webOwed;
+
+        static string WebOwed
+        {
+            get { if (_webOwed == null) _webOwed = PlayerPrefs.GetString(WebDropKey, ""); return _webOwed; }
+            set
+            {
+                _webOwed = value;
+                if (value.Length == 0) PlayerPrefs.DeleteKey(WebDropKey); else PlayerPrefs.SetString(WebDropKey, value);
+                PlayerPrefs.Save();
+            }
+        }
+
+        /// <summary>Delete account on Android (call after PlayerPrefs are wiped): the worker revokes the Sign in with
+        /// Apple made through the browser. The token is kept until Apple confirms, and retried at each launch.
+        /// result(true) when Apple did.</summary>
+        public static void DropAppleWeb(string refresh, Action<bool> result)
+        {
+            if (Application.isEditor || string.IsNullOrEmpty(refresh) || refresh.IndexOf('\n') >= 0) { result(false); return; }
+            string owed = WebOwed;
+            if (("\n" + owed + "\n").IndexOf("\n" + refresh + "\n", StringComparison.Ordinal) < 0)
+                owed = owed.Length == 0 ? refresh : owed + "\n" + refresh;
+            WebOwed = owed;
+            _webResults[refresh] = result;
+            Courier.StartCoroutine(DropAppleWebOwed());
+        }
+
+        static IEnumerator DropAppleWebOwed()
+        {
+            if (_droppingWeb || Application.isEditor) yield break;
+            _droppingWeb = true;
+            var tried = new HashSet<string>();
+            string token;
+            // One at a time, reading the list afresh each time, so a token added meanwhile is sent too.
+            while ((token = Array.Find(WebOwed.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries), t => !tried.Contains(t))) != null)
+            {
+                tried.Add(token);
+                var safe = new StringBuilder();
+                foreach (char c in token) if (c != '"' && c != '\\' && c >= ' ') safe.Append(c);
+                bool done;
+                using (var req = JsonPost(AccountUrl("apple-web"), "{\"refresh\":\"" + safe + "\"}"))
+                {
+                    yield return req.SendWebRequest();
+                    done = req.responseCode == 200 || req.responseCode == 422;   // revoked, or a token Apple will never take
+                    Action<bool> r;
+                    if (_webResults.TryGetValue(token, out r)) { _webResults.Remove(token); r(req.responseCode == 200); }
+                }
+                if (!done) continue;
+                var left = new List<string>(WebOwed.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
+                left.Remove(token);
+                WebOwed = string.Join("\n", left);
+            }
+            _droppingWeb = false;
         }
 
         /// <summary>Delete account: the server tells Apple to drop the game from the player's Apple ID, using the
