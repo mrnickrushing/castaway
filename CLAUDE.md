@@ -299,6 +299,16 @@ values), so Last Tide's jobs run there from the train repo's branch `codemagic/l
 workflows for the day the key is added to the castaway app. The plan has Mac mini M2 machines only; a Mac can take
 several minutes to free up. Only send TestFlight builds when asked.
 
+- **Both sign-ins on iPhone and Android** (one at a time; Settings shows the phone's own first, `Hud.AccountRows`).
+  Apple on Android: `AppleAccount` (`UNITY_ANDROID` part) opens Apple's page for the Services ID
+  `com.rushingtech.lasttide.signin`, state/nonce hashed from a key in PlayerPrefs `apple.bottle.key`; the stats worker's
+  `/v1/account/bottle` checks the token, trades the code for a refresh token, holds both ten minutes (D1 `apple_bottles`,
+  migration `Tools/stats-worker/migrations/0001_apple_bottles.sql`), the browser comes back through `lasttide://bottle`
+  (manifest) and the game uncorks at `/v1/account/uncork`. Delete account revokes it with the refresh token
+  (`Telemetry.DropAppleWeb` -> `/v1/account/apple-web`, kept through the PlayerPrefs wipe, retried at launch).
+  Google on iPhone: `GoogleSignIn.PhoneClient` (iOS OAuth client), `Plugins/iOS/LastTideGoogleShore.mm`
+  (ASWebAuthenticationSession, polled from `PlatformServices.Update`), PKCE. RevenueCat log in/out runs one at a time.
+  Worker tests: `node --test` in `Tools/stats-worker`.
 - **Sign in with Google (Android, optional)**: `Platform/GoogleSignIn.cs` + `Plugins/Android/IslandGoogle.java`
   (Credential Manager; the answer is posted back to Unity's thread through its SynchronizationContext; libraries
   in `Editor/GoogleSignInDependencies.xml`). It files purchases under the Google account in the store.

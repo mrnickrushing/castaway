@@ -159,17 +159,11 @@ namespace LastTide.Game
                 });
                 else Setting(ref y, "Back up your island with Google Play Games", "SIGN IN", () =>
                     PlayCloud.SignIn(ok => { if (!ok) Toast("Couldn't sign in to Google Play Games"); if (_helpOpen) RefreshHelp(); }));
-                // Sign in with Google: purchases follow the Google Account to any device.
-                if (GoogleSignIn.Active) Setting(ref y, "Signed in with Google: purchases follow your Google Account", "SIGN OUT", () => { GoogleSignIn.SignOut(); RefreshHelp(); });
-                else if (GoogleSignIn.Available) Setting(ref y, "Keep your purchases with your Google Account", "Sign in with Google", () =>
-                    GoogleSignIn.SignIn((ok, msg) => { if (!string.IsNullOrEmpty(msg)) Toast(msg); if (_helpOpen) RefreshHelp(); }));
+                AccountRows(ref y);
             }
             else
             {
-                // Sign in with Apple: purchases follow the Apple ID to any device.
-                if (AppleAccount.SignedIn) Setting(ref y, "Signed in with Apple: purchases follow your Apple ID", "SIGN OUT", () => { AppleAccount.SignOut(); RefreshHelp(); });
-                else AppleSignIn(Setting(ref y, "Keep your purchases with your Apple ID", "Sign in with Apple", () =>
-                    AppleAccount.SignIn((ok, msg) => { if (!string.IsNullOrEmpty(msg)) Toast(msg); RefreshHelp(); })));
+                AccountRows(ref y);
                 Setting(ref y, CloudLine(), "SAVE NOW", () =>
                 {
                     if (!CloudSave.Available) { Toast("Sign in to iCloud in your iPhone's Settings to back up your island"); return; }
@@ -242,6 +236,35 @@ namespace LastTide.Game
             t.resizeTextForBestFit = true; t.resizeTextMinSize = 20;
         }
 
+        /// <summary>Sign in with Apple and with Google, on both kinds of phone, the phone's own first. One at a time:
+        /// signed in to one, only its SIGN OUT shows.</summary>
+        void AccountRows(ref float y)
+        {
+            if (AppleAccount.SignedIn)
+            {
+                Setting(ref y, "Signed in with Apple: purchases follow your Apple ID", "SIGN OUT", () => { AppleAccount.SignOut(); RefreshHelp(); });
+                return;
+            }
+            if (GoogleSignIn.Active)
+            {
+                Setting(ref y, "Signed in with Google: purchases follow your Google Account", "SIGN OUT", () => { GoogleSignIn.SignOut(); RefreshHelp(); });
+                return;
+            }
+            for (int turn = 0; turn < 2; turn++)
+            {
+                bool google = (turn == 0) == OnAndroid;
+                if (google && GoogleSignIn.Available)
+                    Setting(ref y, "Keep your purchases with your Google Account", "Sign in with Google", () =>
+                        GoogleSignIn.SignIn((ok, msg) => { if (!string.IsNullOrEmpty(msg)) Toast(msg); if (_helpOpen) RefreshHelp(); }));
+                else if (!google && AppleAccount.Supported)
+                {
+                    var row = Setting(ref y, "Keep your purchases with your Apple ID", "Sign in with Apple", () =>
+                        AppleAccount.SignIn((ok, msg) => { if (!string.IsNullOrEmpty(msg)) Toast(msg); if (_helpOpen) RefreshHelp(); }));
+                    AppleSignIn(row);
+                }
+            }
+        }
+
         /// <summary>Account deletion (App Store guideline 5.1.1(v)): ends the Sign in with Apple link, unlinks purchases
         /// from it and erases the island here and in iCloud. Last Tide keeps nothing on a server of its own. On Android
         /// (no Apple sign-in, no iCloud) it erases the island on the device and in the player's Google Play Games saved
@@ -250,7 +273,7 @@ namespace LastTide.Game
         {
             Confirm("Delete your account?",
                 OnAndroid
-                ? (GoogleSignIn.Active ? "This signs you out of Sign in with Google and erases" : "This erases") + " your island, camp and backpack on this device and in your Google Play Games save, and gives the game a new anonymous statistics id. "
+                ? (GoogleSignIn.Active ? "This signs you out of Sign in with Google and erases" : AppleAccount.SignedIn ? "This signs you out of Sign in with Apple and erases" : "This erases") + " your island, camp and backpack on this device and in your Google Play Games save, and gives the game a new anonymous statistics id. "
                   + "Purchases stay with your Google Play account and come back with Restore purchases. This cannot be undone."
                 : "This signs you out of Sign in with Apple, unlinks your purchases and erases your island, camp and backpack on this device and in iCloud. "
                 + "Purchases come back with Restore purchases. This cannot be undone.\n<size=26>To remove the app from your Apple ID too: iPhone Settings > your name > Sign in with Apple.</size>",
@@ -259,8 +282,18 @@ namespace LastTide.Game
                     bool sharing = Telemetry.Sharing;   // a "no" to statistics outlives the account
                     bool erased = CloudSave.Erase();
                     // The server asks Apple to take the game off the Apple ID; the answer comes after the restart.
-                    if (AppleAccount.SignedIn)
-                        AppleAccount.Withdraw(removed => { if (!removed && Hud.Instance != null) Hud.Instance.Toast("To remove Last Tide from your Apple ID too: iPhone Settings > your name > Sign in with Apple"); });
+                    System.Action<bool> told = removed =>
+                    {
+                        if (removed || Hud.Instance == null) return;
+                        Hud.Instance.Toast(AppleAccount.ThroughBrowser
+                            ? "To remove Last Tide from your Apple ID too: account.apple.com > Sign-In and Security > Sign in with Apple"
+                            : "To remove Last Tide from your Apple ID too: iPhone Settings > your name > Sign in with Apple");
+                    };
+                    string webRefresh = AppleAccount.SignedIn ? AppleAccount.WebRefresh : "";
+                    bool webApple = AppleAccount.SignedIn && AppleAccount.ThroughBrowser;
+                    if (AppleAccount.SignedIn && !webApple) AppleAccount.Withdraw(told);
+                    // Owed before the sign-in is forgotten; Telemetry keeps the list through the wipe below.
+                    if (webApple) { if (webRefresh.Length > 0) Telemetry.DropAppleWeb(webRefresh, told); else told(false); }
                     AppleAccount.SignOut();
                     GoogleSignIn.SignOut();
                     SaveSystem.Delete();
