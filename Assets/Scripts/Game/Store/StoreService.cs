@@ -65,6 +65,7 @@ namespace LastTide.Game
         {
             G.Session.BeginPurchase(productId);
             GameRoot.Instance.Save();
+            Telemetry.Record("Purchase.started", ("Purchase.product", productId));
             Current.Purchase(productId, (outcome, txOrMessage) =>
             {
                 bool ok = false; string msg = null;
@@ -73,19 +74,29 @@ namespace LastTide.Game
                     case PurchaseOutcome.Paid:
                         ok = G.Session.GrantPurchase(productId, txOrMessage);
                         if (!ok) msg = "Already delivered.";
+                        Telemetry.Record("Purchase.completed", ("Purchase.product", productId), ("Purchase.delivered", ok ? "true" : "false"));
                         break;
                     case PurchaseOutcome.Cancelled:
                         G.Session.EndPurchase(productId);
                         msg = txOrMessage;
+                        Telemetry.Record("Purchase.cancelled", ("Purchase.product", productId));
                         break;
                     default: // the store may still have charged (network drop, Ask to Buy): keep watching
                         msg = txOrMessage;
+                        Telemetry.Record("Purchase.failed", ("Purchase.product", productId), ("Purchase.reason", Reason(txOrMessage)));
                         Reconcile();
                         break;
                 }
                 GameRoot.Instance.Save(); // persist at once after a paid grant
                 done?.Invoke(ok, msg);
             });
+        }
+
+        /// <summary>The store's message, short, for the statistics (the reason a purchase failed).</summary>
+        static string Reason(string message)
+        {
+            if (string.IsNullOrEmpty(message)) return "unknown";
+            return Telemetry.Scrub(message, 80);
         }
 
         /// <summary>Delivers purchases this device started that never got their reward (crash, lost callback).</summary>
@@ -101,6 +112,7 @@ namespace LastTide.Game
             if (G.Session == null || !G.Session.HasPendingPurchases || receipts == null) return;
             var got = G.Session.ReconcilePurchases(receipts);
             GameRoot.Instance.Save();
+            if (got.Count > 0) Telemetry.Record("Purchase.reconciled", ("Purchase.count", got.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             if (got.Count > 0 && Hud.Instance != null) Hud.Instance.Toast("Your purchase arrived: " + string.Join(", ", got));
         }
     }

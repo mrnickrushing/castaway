@@ -118,10 +118,18 @@ namespace LastTide.Game
         public static void Watch(AdReward reward, Action<bool> after = null)
         {
             var s = G.Session;
-            if (!s.AdOffered(reward) || !Ready) { Hud.Instance.Toast("No advert ready just now. Try again in a moment."); after?.Invoke(false); return; }
+            var kind = ("Ad.reward", reward.ToString());
+            Telemetry.Record("Ad.requested", kind);
+            if (!s.AdOffered(reward) || !Ready)
+            {
+                Telemetry.Record("Ad.unavailable", kind, ("Ad.why", s.AdOffered(reward) ? "notLoaded" : "limit"));
+                Hud.Instance.Toast("No advert ready just now. Try again in a moment."); after?.Invoke(false); return;
+            }
             Show(ok =>
             {
                 bool paid = ok && s.GrantAd(reward);
+                if (ok) Telemetry.Record("Ad.rewarded", kind, ("Ad.paid", paid ? "true" : "false"));
+                else Telemetry.Record("Ad.unfinished", kind);
                 if (paid) { Sfx.Play("coin"); GameRoot.Instance.Save(); }
                 else if (!ok) Hud.Instance.Toast("The advert wasn't finished, so there's no reward.");
                 after?.Invoke(paid);

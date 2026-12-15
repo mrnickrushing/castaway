@@ -82,6 +82,7 @@ namespace LastTide.Game
             if (RateAsked) return;
 #if UNITY_IOS && !UNITY_EDITOR
             NoteRateAsk();
+            Telemetry.Record("Rate.prompted");
             UnityEngine.iOS.Device.RequestStoreReview();
 #elif UNITY_ANDROID && !UNITY_EDITOR
             try
@@ -90,6 +91,7 @@ namespace LastTide.Game
                 using (var review = new AndroidJavaClass("com.rushingtech.lasttide.TideReview"))
                     review.CallStatic("ask", player.GetStatic<AndroidJavaObject>("currentActivity"));
                 NoteRateAsk();      // counted once the ask reached Play; a failed call waits for the next good moment
+                Telemetry.Record("Rate.prompted");
             }
             catch (System.Exception) { }
 #endif

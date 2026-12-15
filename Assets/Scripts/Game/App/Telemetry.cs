@@ -15,7 +15,10 @@ namespace LastTide.Game
     /// Anonymous play statistics, sent to the game's own Cloudflare Worker (`Tools/stats-worker`, stored in D1), to see
     /// where players stop: launches and how
     /// long a sitting lasts, each guide step reached, level-ups, islands landed on, passing out, camp structures,
-    /// island plans and improvements, and a frame-rate sample every five minutes. The player is a random id made on
+    /// island plans and improvements, the first-run tutorial's steps, the shop and its purchases (product id and outcome
+    /// only, never a price or receipt), rewarded adverts, Settings switches, sharing and rating, sign-in and the cloud
+    /// save's choices, the reminder permission, unexpected errors (a short message and where it happened), and a
+    /// frame-rate sample every five minutes. The player is a random id made on
     /// this device, hashed before it leaves it; nothing about the person, no advertising id, no IP kept, no tracking.
     /// Off in the Editor and when the player turns it off in Settings. Events wait in a small queue (kept across launches) and go out in batches.
     /// </summary>
@@ -57,6 +60,61 @@ namespace LastTide.Game
             PlayerPrefs.SetString(IdKey, Guid.NewGuid().ToString("N"));
             PlayerPrefs.Save();
             Instance._user = Hash(PlayerPrefs.GetString(IdKey) + Salt);
+            Instance._sessionId = Guid.NewGuid().ToString();     // nothing ties the new id to the old one's sitting
+            // Counted under the new id only (the old one's events are being erased): how many players delete.
+            Instance.Send("Account.deleted");
+            Instance.Keep();     // the game restarts next: the new GameRoot's Telemetry sends it
+        }
+
+        /// <summary>Queues one event from anywhere, whether or not the statistics component is up yet (then it's dropped).</summary>
+        public static void Record(string type, params (string key, string value)[] extra)
+        {
+            if (Instance != null) Instance.Send(type, extra);
+        }
+
+        /// <summary>A Settings switch flipped: which one and where it now stands.</summary>
+        public static void Switched(string name, bool on)
+        {
+            Record("Settings.changed", ("Settings.name", name), ("Settings.on", on ? "true" : "false"));
+        }
+
+        // Unexpected errors: each distinct message once a sitting, ten at most, so a fault that repeats every frame
+        // costs one event, not a flood. Static: Start over and Delete account rebuild this component mid-sitting.
+        const int FaultsMax = 10;
+        static readonly HashSet<string> _faultsSeen = new HashSet<string>();
+        static bool _inFault;
+
+        static void OnLog(string message, string stack, LogType type)
+        {
+            if (type != LogType.Exception || _inFault || Instance == null) return;
+            _inFault = true;      // whatever sending does, it never lands back here
+            try
+            {
+                string msg = Scrub(message, 100);
+                if (_faultsSeen.Count >= FaultsMax || !_faultsSeen.Add(msg)) return;
+                string at = "";
+                if (!string.IsNullOrEmpty(stack))
+                {
+                    foreach (var line in stack.Split('\n')) { var t = line.Trim(); if (t.Length > 0) { at = Scrub(t, 150); break; } }
+                }
+                Instance.Send("Error.caught", ("Error.message", msg), ("Error.at", at));
+            }
+            catch (Exception) { }
+            finally { _inFault = false; }
+        }
+
+        static readonly System.Text.RegularExpressions.Regex Mail = new System.Text.RegularExpressions.Regex(@"\S+@\S+"),
+            Long = new System.Text.RegularExpressions.Regex(@"(?=[A-Za-z0-9_\-+/=]*[0-9])[A-Za-z0-9_\-+/=]{24,}"), Home = new System.Text.RegularExpressions.Regex(@"(/(Users|home|var/mobile/Containers/Data/Application|data/user/\d+)/)[^/\s]+");
+
+        /// <summary>A message made safe to send: one line, no e-mail addresses, no long ids or tokens, no folder
+        /// names that could carry a person's or device's name, at most <paramref name="n"/> characters.</summary>
+        public static string Scrub(string s, int n)
+        {
+            s = (s ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
+            s = Mail.Replace(s, "<email>");
+            s = Home.Replace(s, "$1<x>");
+            s = Long.Replace(s, "<id>");
+            return s.Length <= n ? s : s.Substring(0, n);
         }
 
         static bool Active { get { return !Application.isEditor && Endpoint.Length > 0 && Sharing; } }
@@ -85,6 +143,7 @@ namespace LastTide.Game
             if (saved.Length > 0 && Sharing) _queue.AddRange(saved.Split('\n'));
             PlayerPrefs.DeleteKey(QueueKey);
             _sittingStart = Time.realtimeSinceStartup;
+            Application.logMessageReceived += OnLog;
             Courier.StartCoroutine(EraseOnServer());     // an erase asked for while offline
             Courier.StartCoroutine(DropAppleWebOwed());   // and Android Apple sign-ins still to revoke
         }
@@ -345,11 +404,20 @@ namespace LastTide.Game
             {
                 _sessionId = Guid.NewGuid().ToString();   // back after a while: a new sitting
                 _sittingStart = Time.realtimeSinceStartup;
+                _faultsSeen.Clear();
                 Send("Session.started", ("Session.firstLaunch", "false"));
             }
         }
 
         void OnApplicationQuit() { Keep(); }
+
+        /// <summary>Start over, Delete account and a cloud island taken rebuild the game: what waited goes with the next one.</summary>
+        void OnDestroy()
+        {
+            Application.logMessageReceived -= OnLog;
+            Keep();
+            if (Instance == this) Instance = null;
+        }
 
         /// <summary>What hasn't gone out yet waits for the next launch.</summary>
         void Keep()
