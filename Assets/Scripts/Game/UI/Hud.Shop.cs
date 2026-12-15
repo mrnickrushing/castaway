@@ -36,6 +36,7 @@ namespace LastTide.Game
             _shopOpen = true;
             _offersOpen = false;
             Sfx.Play("click");
+            Telemetry.Record("Shop.opened");
             RefreshShop();
         }
 
@@ -96,8 +97,10 @@ namespace LastTide.Game
 
         void RestorePurchases()
         {
+            Telemetry.Record("Purchase.restorePressed");
             Store.Current.Restore(n =>
             {
+                Telemetry.Record("Purchase.restored", ("Purchase.count", n.ToString(System.Globalization.CultureInfo.InvariantCulture)));
                 Toast(n > 0 ? "Restored " + n + " purchase" + (n == 1 ? "" : "s") : "Nothing to restore");
                 _dirty = true;
                 RefreshShop();
@@ -157,6 +160,7 @@ namespace LastTide.Game
             bool ad = s.AdOffered(reward) && Ads.Ready;
             Confirm(title, body + (ad ? "\n\n<size=26><color=#B9C4C8>Or watch a short advert (" + s.AdsLeft + " left today).</color></size>" : ""), yes, onYes);
             if (!ad) return;
+            Telemetry.Record("Ad.offered", ("Ad.reward", reward.ToString()));
             var box = (RectTransform)_confirm.Find("Box");
             box.sizeDelta += new Vector2(0, 100);
             foreach (RectTransform c in box) if (c.name == "No" || c.name == "Yes") c.anchoredPosition += new Vector2(0, 100);

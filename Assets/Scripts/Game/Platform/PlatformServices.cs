@@ -10,6 +10,7 @@ namespace LastTide.Game
         void Start()
         {
             Reminders.Clear();
+            Reminders.NoteOpened();
             AppleAccount.Start();
             GoogleSignIn.Start();
             Lookout.Start();
@@ -22,7 +23,7 @@ namespace LastTide.Game
         void OnApplicationPause(bool paused)
         {
             if (paused) { Reminders.Schedule(); Lookout.Post(); }
-            else { Reminders.Clear(); PlayCloud.Resume(); }
+            else { Reminders.Clear(); Reminders.NoteOpened(); PlayCloud.Resume(); }
         }
 
         void OnApplicationQuit() { Reminders.Schedule(); }

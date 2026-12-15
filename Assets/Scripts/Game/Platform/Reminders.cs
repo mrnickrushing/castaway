@@ -47,6 +47,16 @@ namespace LastTide.Game
             EnsureChannel();
             var req = new PermissionRequest(); // Android 13+ shows the system prompt; older versions are allowed already
             while (req.Status == PermissionStatus.RequestPending) yield return null;
+            Telemetry.Record("Reminders.permission", ("Reminders.granted", req.Status == PermissionStatus.Allowed ? "true" : "false"));
+        }
+
+        /// <summary>The reminder the game was just opened from, if any (its stamp), else null.</summary>
+        static System.Collections.IEnumerator TappedStamp(Action<string> found)
+        {
+            AndroidNotificationIntentData tapped = null;
+            try { tapped = AndroidNotificationCenter.GetLastNotificationIntent(); } catch (Exception) { }
+            found(tapped != null && tapped.Notification.IntentData != null ? tapped.Notification.IntentData : null);
+            yield break;
         }
 #endif
 
@@ -54,9 +64,37 @@ namespace LastTide.Game
         static System.Collections.IEnumerator Ask()
         {
             using (var req = new AuthorizationRequest(AuthorizationOption.Alert | AuthorizationOption.Badge | AuthorizationOption.Sound, false))
+            {
                 while (!req.IsFinished) yield return null;
+                Telemetry.Record("Reminders.permission", ("Reminders.granted", req.Granted ? "true" : "false"));
+            }
+        }
+
+        /// <summary>The reminder the game was just opened from, if any (its stamp), else null.</summary>
+        static System.Collections.IEnumerator TappedStamp(Action<string> found)
+        {
+            var op = iOSNotificationCenter.QueryLastRespondedNotification();
+            yield return op;
+            found(op.State == QueryLastRespondedNotificationState.HaveRespondedNotification && op.Notification != null ? op.Notification.Data : null);
         }
 #endif
+
+        static string _tappedSeen;
+
+        /// <summary>Launch and resume: counts a sitting begun by tapping a reminder. Each reminder carries the time it
+        /// was scheduled, so the same tap isn't counted twice (the phone keeps reporting the last one).</summary>
+        public static void NoteOpened()
+        {
+#if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
+            if (GameRoot.Instance == null) return;
+            GameRoot.Instance.StartCoroutine(TappedStamp(stamp =>
+            {
+                if (string.IsNullOrEmpty(stamp) || stamp == _tappedSeen) return;
+                _tappedSeen = stamp;
+                Telemetry.Record("Reminders.opened");
+            }));
+#endif
+        }
 
         /// <summary>Clears pending and delivered reminders and the badge (launch and resume).</summary>
         public static void Clear()
@@ -78,10 +116,12 @@ namespace LastTide.Game
             if (G.Session == null) return;
             if (iOSNotificationCenter.GetNotificationSettings().AuthorizationStatus != AuthorizationStatus.Authorized) return;
             int i = 0;
+            string stamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
             foreach (var r in G.Session.ReminderPlan())
             {
                 iOSNotificationCenter.ScheduleNotification(new iOSNotification
                 {
+                    Data = stamp + "." + i,
                     Identifier = "lasttide." + (i++),
                     Title = r.Title,
                     Body = r.Body,
@@ -95,10 +135,13 @@ namespace LastTide.Game
             if (G.Session == null) return;
             if (AndroidNotificationCenter.UserPermissionToPost != PermissionStatus.Allowed) return;
             EnsureChannel();
+            string stamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+            int i = 0;
             foreach (var r in G.Session.ReminderPlan())
             {
                 AndroidNotificationCenter.SendNotification(new AndroidNotification
                 {
+                    IntentData = stamp + "." + (i++),
                     Title = r.Title,
                     Text = r.Body,
                     SmallIcon = "icon_0", // the white palm-island silhouette (Project Settings > Mobile Notifications)

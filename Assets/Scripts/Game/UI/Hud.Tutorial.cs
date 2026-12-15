@@ -37,7 +37,12 @@ namespace LastTide.Game
         Tut TutStep
         {
             get { return (Tut)Mathf.Clamp(G.Session.State.tutorial, 0, (int)Tut.Done); }
-            set { G.Session.State.tutorial = (int)value; }
+            set
+            {
+                var was = TutStep;
+                G.Session.State.tutorial = (int)value;
+                if (value != was) Telemetry.Record("Tutorial.step", ("Tutorial.step", value.ToString()), ("Tutorial.from", was.ToString()));
+            }
         }
 
         static int QuestIndex(string id) { return Quests.All.FindIndex(q => q.Id == id); }
@@ -47,7 +52,7 @@ namespace LastTide.Game
         void BuildTutorial()
         {
             // A game that got going before this tutorial existed (or is past the first hunt) doesn't start one.
-            if (TutStep < Tut.Done && QuestPast("hunt")) TutStep = Tut.Done;
+            if (TutStep < Tut.Done && QuestPast("hunt")) G.Session.State.tutorial = (int)Tut.Done;   // not a step the player took
 
             _tutLayer = UIKit.Rect("Tutorial", _root); _tutLayer.Fill();
             _tutDim = UIKit.Img("Dim", _tutLayer, null, Color.white);
@@ -94,7 +99,7 @@ namespace LastTide.Game
             }
             _coachNext = UIKit.Button("Next", _coach, "NEXT", new Color(0.8f, 0.62f, 0.12f), TutNext, 32);
             ((RectTransform)_coachNext.transform).Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-20, 14), new Vector2(190, 76));
-            var skip = UIKit.Button("Skip", _coach, "SKIP", new Color(0, 0, 0, 0), () => EndTutorial(), 22);
+            var skip = UIKit.Button("Skip", _coach, "SKIP", new Color(0, 0, 0, 0), () => { Telemetry.Record("Tutorial.skipped", ("Tutorial.at", TutStep.ToString())); EndTutorial(true); }, 22);
             ((RectTransform)skip.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -10), new Vector2(110, 42));
             skip.GetComponentInChildren<Text>().color = new Color(1, 1, 1, 0.55f);
 
@@ -107,9 +112,11 @@ namespace LastTide.Game
             return tex != null ? Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f)) : null;
         }
 
-        void EndTutorial()
+        /// <param name="skipped">SKIP: the step stays where it was in the statistics (Tutorial.skipped says so), so
+        /// the funnel's Done counts only players who finished.</param>
+        void EndTutorial(bool skipped = false)
         {
-            TutStep = Tut.Done;
+            if (skipped) G.Session.State.tutorial = (int)Tut.Done; else TutStep = Tut.Done;
             _tutHold = false;
             if (_tutCard != null) { Destroy(_tutCard.gameObject); _tutCard = null; }
             _tutLayer.gameObject.SetActive(false);
@@ -440,7 +447,7 @@ namespace LastTide.Game
                 body.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(540, -150), new Vector2(600, 330));
                 body.resizeTextForBestFit = true; body.resizeTextMinSize = 24; body.resizeTextMaxSize = UIKit.Boosted(30); body.verticalOverflow = VerticalWrapMode.Truncate;
                 body.lineSpacing = 1.08f;
-                var go = UIKit.Button("Go", _tutCard, "CARRY ON", new Color(0.8f, 0.62f, 0.12f), EndTutorial, 44);
+                var go = UIKit.Button("Go", _tutCard, "CARRY ON", new Color(0.8f, 0.62f, 0.12f), () => EndTutorial(), 44);
                 ((RectTransform)go.transform).Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-44, 40), new Vector2(340, 104));
                 _tutPop = 0;
             }

@@ -109,7 +109,7 @@ namespace LastTide.Game
             if (step != CloudStep.Upload)
             {
                 var cloud = CloudSave.Fetch();
-                if (cloud != null && step == CloudStep.Adopt) { state = cloud; CloudSave.MarkSeen(meta); Debug.Log("[LastTide] continued from the iCloud save"); }
+                if (cloud != null && step == CloudStep.Adopt) { state = cloud; CloudSave.MarkSeen(meta); Telemetry.Record("Cloud.adopted", ("Cloud.level", cloud.level.ToString(System.Globalization.CultureInfo.InvariantCulture))); Debug.Log("[LastTide] continued from the iCloud save"); }
                 else if (cloud != null) _offer = new KeyValuePair<CloudMeta, GameState>(meta, cloud);
             }
             // Android reads its cloud copy (Google Play Games) after launch, and iCloud's first sync on a new or reinstalled
@@ -184,6 +184,7 @@ namespace LastTide.Game
         {
             if (_offering || Hud.Instance == null) return;
             _offering = true;
+            Telemetry.Record("Cloud.offered", ("Cloud.level", cloud.level.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             var when = DateTimeOffset.FromUnixTimeMilliseconds((long)(meta.SavedAt * 1000)).ToLocalTime();
             bool play = PlayCloud.Supported, fresh = CloudSave.Fresh;
             int here = G.Session.State.level;
@@ -192,6 +193,7 @@ namespace LastTide.Game
                 + cloud.level + " on " + when.ToString("MMM d, h:mm tt") + ". Continue from it? This device's island (level " + here + ") will be replaced.",
                 play ? "USE SAVED ISLAND" : "USE ICLOUD SAVE", () =>
                 {
+                    Telemetry.Record("Cloud.choice", ("Cloud.kept", "cloud"));
                     CloudSave.MarkSeen(meta);
                     SaveSystem.Save(cloud);
                     Restart();
@@ -217,6 +219,7 @@ namespace LastTide.Game
 
         void KeepThisIsland(CloudMeta meta)
         {
+            Telemetry.Record("Cloud.choice", ("Cloud.kept", "local"));
             CloudSave.MarkSeen(meta);
             _offering = false;
             Save();

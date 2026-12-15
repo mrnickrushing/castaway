@@ -138,11 +138,11 @@ namespace LastTide.Game
             var s = G.Session;
             float y = 0;
             Setting(ref y, "Name: " + s.DisplayName, "CHANGE", AskName);
-            Setting(ref y, "Sound", s.State.muted ? "OFF" : "ON", () => { s.State.muted = !s.State.muted; Sfx.Muted = s.State.muted; RefreshHelp(); });
-            Setting(ref y, "Music", Sfx.MusicOff ? "OFF" : "ON", () => { Sfx.MusicOff = !Sfx.MusicOff; RefreshHelp(); });
-            Setting(ref y, "Vibration (swings, hits and good news)", Tremor.Enabled ? "ON" : "OFF", () => { Tremor.Enabled = !Tremor.Enabled; RefreshHelp(); });
-            Setting(ref y, "Battery saver: 30 frames a second, a cooler phone", FrameBudget.BatterySaver ? "ON" : "OFF", () => { FrameBudget.BatterySaver = !FrameBudget.BatterySaver; RefreshHelp(); });
-            Setting(ref y, "Share anonymous play statistics (where players get stuck; nothing about you)", Telemetry.Sharing ? "ON" : "OFF", () => { Telemetry.Sharing = !Telemetry.Sharing; RefreshHelp(); });
+            Setting(ref y, "Sound", s.State.muted ? "OFF" : "ON", () => { s.State.muted = !s.State.muted; Sfx.Muted = s.State.muted; Telemetry.Switched("sound", !s.State.muted); RefreshHelp(); });
+            Setting(ref y, "Music", Sfx.MusicOff ? "OFF" : "ON", () => { Sfx.MusicOff = !Sfx.MusicOff; Telemetry.Switched("music", !Sfx.MusicOff); RefreshHelp(); });
+            Setting(ref y, "Vibration (swings, hits and good news)", Tremor.Enabled ? "ON" : "OFF", () => { Tremor.Enabled = !Tremor.Enabled; Telemetry.Switched("vibration", Tremor.Enabled); RefreshHelp(); });
+            Setting(ref y, "Battery saver: 30 frames a second, a cooler phone", FrameBudget.BatterySaver ? "ON" : "OFF", () => { FrameBudget.BatterySaver = !FrameBudget.BatterySaver; Telemetry.Switched("batterySaver", FrameBudget.BatterySaver); RefreshHelp(); });
+            Setting(ref y, "Share anonymous play statistics (where players get stuck; nothing about you)", Telemetry.Sharing ? "ON" : "OFF", () => { Telemetry.Sharing = !Telemetry.Sharing; Telemetry.Switched("statistics", Telemetry.Sharing); RefreshHelp(); });
             var pets = s.OwnedPets;
             if (pets.Count > 1)
                 Setting(ref y, "Companion: " + s.ActivePet.Name, "CHANGE", () =>
@@ -161,7 +161,7 @@ namespace LastTide.Game
                     GameRoot.Instance.Save(); CloudSave.Push(s.State, true); Toast("Saved to Google Play Games"); RefreshHelp();
                 });
                 else Setting(ref y, "Back up your island with Google Play Games", "SIGN IN", () =>
-                    PlayCloud.SignIn(ok => { if (!ok) Toast("Couldn't sign in to Google Play Games"); if (_helpOpen) RefreshHelp(); }));
+                    PlayCloud.SignIn(ok => { if (ok) Telemetry.Record("Account.signedIn", ("Account.provider", "playGames")); else Toast("Couldn't sign in to Google Play Games"); if (_helpOpen) RefreshHelp(); }));
                 AccountRows(ref y);
             }
             else
@@ -174,11 +174,11 @@ namespace LastTide.Game
                 });
                 Setting(ref y, Lookout.SignedIn ? "Game Center: your boards and feats" : "Game Center: boards and feats (sign in)", "OPEN", Lookout.Open);
             }
-            Setting(ref y, "Reminders (raft landed, energy full)", s.State.noReminders ? "OFF" : "ON", () => { s.State.noReminders = !s.State.noReminders; if (!s.State.noReminders) Reminders.AskOnce(); RefreshHelp(); });
+            Setting(ref y, "Reminders (raft landed, energy full)", s.State.noReminders ? "OFF" : "ON", () => { s.State.noReminders = !s.State.noReminders; Telemetry.Switched("reminders", !s.State.noReminders); if (!s.State.noReminders) Reminders.AskOnce(); RefreshHelp(); });
             Setting(ref y, OnAndroid ? "Restore purchases (from your Google Play account)" : "Restore purchases", "RESTORE", RestorePurchases);
             Setting(ref y, "Shop", "OPEN", () => { _helpOpen = false; OpenShop(); });
-            Setting(ref y, "Enjoying Last Tide? Rate it on " + (OnAndroid ? "Google Play" : "the App Store"), "RATE", OpenStoreReview);
-            Setting(ref y, "Tell a friend about Last Tide", "SHARE", () => { if (!Bottle.Throw()) Toast("Sharing works on a phone"); });
+            Setting(ref y, "Enjoying Last Tide? Rate it on " + (OnAndroid ? "Google Play" : "the App Store"), "RATE", () => { Telemetry.Record("Rate.settingsTapped"); OpenStoreReview(); });
+            Setting(ref y, "Tell a friend about Last Tide", "SHARE", () => { if (Bottle.Throw()) Telemetry.Record("Share.opened"); else Toast("Sharing works on a phone"); });
             Setting(ref y, "Privacy policy", "READ", () => Application.OpenURL(PrivacyUrl));
             Setting(ref y, "Help and support", "OPEN", () => Application.OpenURL(SupportUrl));
             Setting(ref y, "Start a new game (erases this one)", "START OVER", () => Confirm("Start over?", "Your island, camp and backpack will be gone for good. Purchases stay with your " + (OnAndroid ? "Google Play" : "Apple") + " account and can be restored.", "START OVER", () =>
@@ -248,12 +248,12 @@ namespace LastTide.Game
         {
             if (AppleAccount.SignedIn)
             {
-                Setting(ref y, "Signed in with Apple: purchases follow your Apple ID", "SIGN OUT", () => { AppleAccount.SignOut(); RefreshHelp(); });
+                Setting(ref y, "Signed in with Apple: purchases follow your Apple ID", "SIGN OUT", () => { AppleAccount.SignOut(); Telemetry.Record("Account.signedOut", ("Account.provider", "apple")); RefreshHelp(); });
                 return;
             }
             if (GoogleSignIn.Active)
             {
-                Setting(ref y, "Signed in with Google: purchases follow your Google Account", "SIGN OUT", () => { GoogleSignIn.SignOut(); RefreshHelp(); });
+                Setting(ref y, "Signed in with Google: purchases follow your Google Account", "SIGN OUT", () => { GoogleSignIn.SignOut(); Telemetry.Record("Account.signedOut", ("Account.provider", "google")); RefreshHelp(); });
                 return;
             }
             for (int turn = 0; turn < 2; turn++)
@@ -261,11 +261,11 @@ namespace LastTide.Game
                 bool google = (turn == 0) == OnAndroid;
                 if (google && GoogleSignIn.Available)
                     Setting(ref y, "Keep your purchases with your Google Account", "Sign in with Google", () =>
-                        GoogleSignIn.SignIn((ok, msg) => { if (!string.IsNullOrEmpty(msg)) Toast(msg); if (_helpOpen) RefreshHelp(); }));
+                        GoogleSignIn.SignIn((ok, msg) => { if (ok) Telemetry.Record("Account.signedIn", ("Account.provider", "google")); if (!string.IsNullOrEmpty(msg)) Toast(msg); if (_helpOpen) RefreshHelp(); }));
                 else if (!google && AppleAccount.Supported)
                 {
                     var row = Setting(ref y, "Keep your purchases with your Apple ID", "Sign in with Apple", () =>
-                        AppleAccount.SignIn((ok, msg) => { if (!string.IsNullOrEmpty(msg)) Toast(msg); if (_helpOpen) RefreshHelp(); }));
+                        AppleAccount.SignIn((ok, msg) => { if (ok) Telemetry.Record("Account.signedIn", ("Account.provider", "apple")); if (!string.IsNullOrEmpty(msg)) Toast(msg); if (_helpOpen) RefreshHelp(); }));
                     AppleSignIn(row);
                 }
             }
