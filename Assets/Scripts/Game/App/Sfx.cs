@@ -14,6 +14,13 @@ namespace LastTide.Game
         static int _next;
         static AudioSource _surf, _jungle, _music;
         public static bool Muted;
+
+        /// <summary>Settings > Music: the tune off, the island's sounds kept (kept on the device, not in the save).</summary>
+        public static bool MusicOff
+        {
+            get { return PlayerPrefs.GetInt("lt_music_off", 0) == 1; }
+            set { PlayerPrefs.SetInt("lt_music_off", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
         /// <summary>Scales the ambience and music beds (a cinematic turns them down to 0 while it plays).</summary>
         public static float Duck = 1;
 
@@ -70,6 +77,7 @@ namespace LastTide.Game
 
         static void Play(string name, Vector3? at, float volume, float pitch = 0)
         {
+            Tremor.OnSound(name);
             if (_pool == null || Muted) return;
             var clip = Clip(name);
             if (clip == null) return;
@@ -89,7 +97,7 @@ namespace LastTide.Game
             float beach = Mathf.Clamp01((d - 0.55f) / 0.35f);
             if (_surf != null) _surf.volume = Muted ? 0 : Mathf.Lerp(0.15f, 0.55f, beach) * Duck;
             if (_jungle != null) _jungle.volume = Muted ? 0 : Mathf.Lerp(0.4f, 0.1f, beach) * Duck;
-            if (_music != null) _music.volume = Muted ? 0 : 0.28f * Duck;
+            if (_music != null) _music.volume = Muted || MusicOff ? 0 : 0.28f * Duck;
         }
     }
 }

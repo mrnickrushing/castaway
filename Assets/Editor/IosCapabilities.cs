@@ -9,8 +9,8 @@ using System.IO;
 namespace LastTide.EditorTools
 {
     /// <summary>
-    /// The app's capabilities in the exported Xcode project: Sign in with Apple and iCloud key-value storage (the
-    /// save), in LastTide.entitlements with the team and bundle written out (the TestFlight job stamps them onto an
+    /// The app's capabilities in the exported Xcode project: Sign in with Apple, iCloud key-value storage (the
+    /// save) and Game Center (Lookout.cs), in LastTide.entitlements with the team and bundle written out (the TestFlight job stamps them onto an
     /// unsigned archive with an ad-hoc signature, which doesn't expand $(TeamIdentifierPrefix)). The bundle id has
     /// both capabilities enabled on App Store Connect (Tools/appstore/capabilities.py), so the App Store profile made
     /// at export carries them. Reminders are local notifications and need no capability.
@@ -38,6 +38,7 @@ namespace LastTide.EditorTools
             var ent = new PlistDocument();
             ent.root.CreateArray("com.apple.developer.applesignin").AddString("Default");
             ent.root.SetString("com.apple.developer.ubiquity-kvstore-identifier", team + "." + bundle);
+            ent.root.SetBoolean("com.apple.developer.game-center", true);       // Lookout.cs: boards and feats
             ent.WriteToFile(Path.Combine(path, Entitlements));
 
             var projPath = PBXProject.GetPBXProjectPath(path);
@@ -48,6 +49,7 @@ namespace LastTide.EditorTools
             proj.SetBuildProperty(main, "CODE_SIGN_ENTITLEMENTS", Entitlements);
             // Sign in with Apple's native half lives in UnityFramework.
             proj.AddFrameworkToProject(proj.GetUnityFrameworkTargetGuid(), "AuthenticationServices.framework", true);
+            proj.AddFrameworkToProject(proj.GetUnityFrameworkTargetGuid(), "GameKit.framework", false);
             proj.WriteToFile(projPath);
         }
     }

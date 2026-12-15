@@ -131,6 +131,7 @@ namespace LastTide.Game
 
         /// <summary>The game's web pages (GitHub Pages, branch gh-pages): privacy policy and support.</summary>
         public const string Site = "https://mrnickrushing.github.io/castaway/";
+        public const string PrivacyUrl = Site + "privacy.html", SupportUrl = Site + "support.html";
 
         void HelpSettings()
         {
@@ -138,6 +139,8 @@ namespace LastTide.Game
             float y = 0;
             Setting(ref y, "Name: " + s.DisplayName, "CHANGE", AskName);
             Setting(ref y, "Sound", s.State.muted ? "OFF" : "ON", () => { s.State.muted = !s.State.muted; Sfx.Muted = s.State.muted; RefreshHelp(); });
+            Setting(ref y, "Music", Sfx.MusicOff ? "OFF" : "ON", () => { Sfx.MusicOff = !Sfx.MusicOff; RefreshHelp(); });
+            Setting(ref y, "Vibration (swings, hits and good news)", Tremor.Enabled ? "ON" : "OFF", () => { Tremor.Enabled = !Tremor.Enabled; RefreshHelp(); });
             Setting(ref y, "Battery saver: 30 frames a second, a cooler phone", FrameBudget.BatterySaver ? "ON" : "OFF", () => { FrameBudget.BatterySaver = !FrameBudget.BatterySaver; RefreshHelp(); });
             Setting(ref y, "Share anonymous play statistics (where players get stuck; nothing about you)", Telemetry.Sharing ? "ON" : "OFF", () => { Telemetry.Sharing = !Telemetry.Sharing; RefreshHelp(); });
             var pets = s.OwnedPets;
@@ -169,12 +172,15 @@ namespace LastTide.Game
                     if (!CloudSave.Available) { Toast("Sign in to iCloud in your iPhone's Settings to back up your island"); return; }
                     GameRoot.Instance.Save(); CloudSave.Push(s.State, true); Toast("Saved to iCloud"); RefreshHelp();
                 });
+                Setting(ref y, Lookout.SignedIn ? "Game Center: your boards and feats" : "Game Center: boards and feats (sign in)", "OPEN", Lookout.Open);
             }
             Setting(ref y, "Reminders (raft landed, energy full)", s.State.noReminders ? "OFF" : "ON", () => { s.State.noReminders = !s.State.noReminders; if (!s.State.noReminders) Reminders.AskOnce(); RefreshHelp(); });
             Setting(ref y, OnAndroid ? "Restore purchases (from your Google Play account)" : "Restore purchases", "RESTORE", RestorePurchases);
             Setting(ref y, "Shop", "OPEN", () => { _helpOpen = false; OpenShop(); });
             Setting(ref y, "Enjoying Last Tide? Rate it on " + (OnAndroid ? "Google Play" : "the App Store"), "RATE", OpenStoreReview);
-            Setting(ref y, "Privacy policy and support", "OPEN", () => Application.OpenURL(Site));
+            Setting(ref y, "Tell a friend about Last Tide", "SHARE", () => { if (!Bottle.Throw()) Toast("Sharing works on a phone"); });
+            Setting(ref y, "Privacy policy", "READ", () => Application.OpenURL(PrivacyUrl));
+            Setting(ref y, "Help and support", "OPEN", () => Application.OpenURL(SupportUrl));
             Setting(ref y, "Start a new game (erases this one)", "START OVER", () => Confirm("Start over?", "Your island, camp and backpack will be gone for good. Purchases stay with your " + (OnAndroid ? "Google Play" : "Apple") + " account and can be restored.", "START OVER", () =>
             {
                 SaveSystem.Delete();
@@ -280,6 +286,7 @@ namespace LastTide.Game
                 "DELETE", () =>
                 {
                     bool sharing = Telemetry.Sharing;   // a "no" to statistics outlives the account
+                    var rateKept = RateMemory();        // so does how often this device was asked for a rating
                     bool erased = CloudSave.Erase();
                     // The server asks Apple to take the game off the Apple ID; the answer comes after the restart.
                     System.Action<bool> told = removed =>
@@ -296,12 +303,14 @@ namespace LastTide.Game
                     if (webApple) { if (webRefresh.Length > 0) Telemetry.DropAppleWeb(webRefresh, told); else told(false); }
                     AppleAccount.SignOut();
                     GoogleSignIn.SignOut();
+                    Lookout.Forget();
                     SaveSystem.Delete();
                     PlayerPrefs.DeleteAll();
                     PlayerPrefs.Save();
                     if (!erased) CloudSave.EraseLater();   // offline or signed out of Play Games: erased the moment it can be
                     Telemetry.Forget();
                     if (!sharing) Telemetry.Sharing = false;
+                    RateMemory(rateKept);
                     GameRoot.Instance.Restart();
                 }, null, "KEEP IT");
         }
