@@ -1,0 +1,24 @@
+{
+ "project": "984788872422",
+ "leaderboards": {
+  "lt.board.level": "CgkI5tn2z9QcEAIQAQ",
+  "lt.board.pirates": "CgkI5tn2z9QcEAIQAg",
+  "lt.board.isles": "CgkI5tn2z9QcEAIQAw"
+ },
+ "achievements": {
+  "lt.feat.first_shelter": "CgkI5tn2z9QcEAIQBA",
+  "lt.feat.level_5": "CgkI5tn2z9QcEAIQBQ",
+  "lt.feat.level_10": "CgkI5tn2z9QcEAIQBg",
+  "lt.feat.level_20": "CgkI5tn2z9QcEAIQBw",
+  "lt.feat.level_30": "CgkI5tn2z9QcEAIQCA",
+  "lt.feat.pirates_10": "CgkI5tn2z9QcEAIQCQ",
+  "lt.feat.pirates_50": "CgkI5tn2z9QcEAIQCg",
+  "lt.feat.pirates_200": "CgkI5tn2z9QcEAIQCw",
+  "lt.feat.first_voyage": "CgkI5tn2z9QcEAIQDA",
+  "lt.feat.three_isles": "CgkI5tn2z9QcEAIQDQ",
+  "lt.feat.every_isle": "CgkI5tn2z9QcEAIQDg",
+  "lt.feat.companion": "CgkI5tn2z9QcEAIQDw",
+  "lt.feat.ten_builds": "CgkI5tn2z9QcEAIQEA",
+  "lt.feat.hundred_foes": "CgkI5tn2z9QcEAIQEQ"
+ }
+}
