@@ -30,6 +30,9 @@ namespace LastTide.Game
         // superseded request, or one for the player before a switch) is dropped.
         static int _tickets;
         static string _authTicket = "", _loadTicket = "", _saveTicket = "";
+        // Writes given up on (no answer within GiveUp) for this player: if one is answered after all it still counts as
+        // written, but only the newest write sets what the saved game holds.
+        static readonly HashSet<string> _lateSaves = new HashSet<string>();
         static string NextTicket() { return (++_tickets).ToString(); }
         static string _note = "";
         static Action<bool> _asked;
@@ -158,6 +161,7 @@ namespace LastTide.Game
         static void Load()
         {
             if (Busy(ref _loading) || Busy(ref _saving)) return;
+            if (_saveTicket.Length > 0) { _lateSaves.Add(_saveTicket); _saveTicket = ""; }
             _loading = Time.unscaledTime;
             _loadTicket = NextTicket();
             Call("load", SavedGame, _loadTicket);
@@ -165,7 +169,10 @@ namespace LastTide.Game
 
         static void Flush()
         {
-            if (!_dirty || Checking || !SignedIn || Busy(ref _saving) || Busy(ref _loading)) return;
+            if (!_dirty || Checking || !SignedIn || Busy(ref _loading)) return;
+            if (Busy(ref _saving)) return;
+            if (_saveTicket.Length > 0) { _lateSaves.Add(_saveTicket); _saveTicket = ""; }   // the last write was given up on
+            if (_loading < 0) _loadTicket = "";   // a read given up on: its answer, if it comes, is old
             _dirty = false;
             _saving = Time.unscaledTime;
             _saveTicket = NextTicket();
@@ -236,6 +243,7 @@ namespace LastTide.Game
         // The saved game as known for the last player goes; answers still owed for it are dropped when they come.
         static void Forget()
         {
+            _lateSaves.Clear();
             _loadTicket = _saveTicket = "";
             _loading = _saving = -1;
             _remote = null;
@@ -253,6 +261,16 @@ namespace LastTide.Game
             if (awaited.Length == 0 || ticket != awaited) return false;
             awaited = "";
             return true;
+        }
+
+        // An answer for a write given up on earlier (same player): used up once.
+        static bool Late(string answer, out string payload)
+        {
+            answer = answer ?? "";
+            int n = answer.IndexOf('\n');
+            string ticket = n < 0 ? answer : answer.Substring(0, n);
+            payload = n < 0 ? "" : answer.Substring(n + 1);
+            return _lateSaves.Remove(ticket);
         }
 
         void OnPosted(string answer) { var p = (answer ?? "").Split('\n'); if (Posted != null) Posted(p[0], p.Length > 1 && p[1] == "1"); }
@@ -277,7 +295,12 @@ namespace LastTide.Game
         void OnSaved(string answer)
         {
             string data;
-            if (!Mine(answer, ref _saveTicket, out data)) return;
+            if (!Mine(answer, ref _saveTicket, out data))
+            {
+                if (!Late(answer, out data)) return;
+                // written after all; the newer write on its way checks what is there
+                return;
+            }
             _saving = -1;
             _remote = data ?? "";
             if (_dirty) Flush();

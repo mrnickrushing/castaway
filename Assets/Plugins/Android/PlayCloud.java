@@ -92,10 +92,10 @@ public final class PlayCloud {
             PlayGames.getPlayersClient(a).getCurrentPlayer().addOnCompleteListener(task -> {
                 if (task.isSuccessful() && task.getResult() != null)
                     send("OnSignedIn", ticket + "\n" + task.getResult().getPlayerId() + "\n" + task.getResult().getDisplayName());
-                else send("OnSignedIn", ticket + "\n" + "\n");
+                else send("OnSignedOut", ticket + "\n" + "player not read");
             });
         } catch (Throwable t) {
-            send("OnSignedIn", ticket + "\n" + "\n");
+            send("OnSignedOut", ticket + "\n" + why(t));
         }
     }
 
