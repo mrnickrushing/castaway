@@ -3,10 +3,11 @@ using UnityEngine;
 namespace LastTide.Game
 {
     /// <summary>
-    /// Asking for an App Store rating, once: at a happy moment (a level's rewards claimed or home from a trip, level 4
-    /// and up) a small card asks "Enjoying Last Tide?". RATE IT brings up Apple's own rating sheet; either answer
-    /// means it never asks again on this device. Settings keeps a Rate row that opens the App Store page. On Android
-    /// both open the game's Google Play page (the Play Store app, else the web page).
+    /// Asking for a rating, the stores' own way and no other: at a happy moment (a level's rewards claimed or home from
+    /// a trip, level 4 and up, the screen clear) iOS is asked for Apple's rating sheet and Android for Google Play's
+    /// in-app review card (Plugins/Android/TideReview.java). No question of the game's own comes first (App Review
+    /// Guideline 5.6.1), and each store decides whether its card appears. At most once a season of 120 days, three
+    /// times in all. Settings keeps a Rate row that opens the store page.
     /// </summary>
     public sealed partial class Hud
     {
@@ -25,8 +26,43 @@ namespace LastTide.Game
         /// <summary>Never ask (the PlayBot sets it, so the card can't stall its run).</summary>
         public static bool RateOff;
 
-        static bool RateAsked { get { return PlayerPrefs.GetInt(RateAskedPref, 0) == 1; } }
+        const string RateTimesPref = "lt_rate_times", RateLastPref = "lt_rate_last";
+        const long RateGapSeconds = 120L * 86400;
 
+        /// <summary>Asked three times already, or asked within the last 120 days (or rated from Settings).</summary>
+        static bool RateAsked
+        {
+            get
+            {
+                if (PlayerPrefs.GetInt(RateAskedPref, 0) == 1 || PlayerPrefs.GetInt(RateTimesPref, 0) >= 3) return true;
+                long last;
+                long.TryParse(PlayerPrefs.GetString(RateLastPref, "0"), out last);
+                return System.DateTimeOffset.UtcNow.ToUnixTimeSeconds() - last < RateGapSeconds;
+            }
+        }
+
+        static void NoteRateAsk()
+        {
+            PlayerPrefs.SetInt(RateTimesPref, PlayerPrefs.GetInt(RateTimesPref, 0) + 1);
+            PlayerPrefs.SetString(RateLastPref, System.DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString());
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>The device's rating-ask record, kept through Delete account (the stores' limits are per device).</summary>
+        static string[] RateMemory()
+        {
+            return new[] { PlayerPrefs.GetInt(RateAskedPref, 0).ToString(), PlayerPrefs.GetInt(RateTimesPref, 0).ToString(), PlayerPrefs.GetString(RateLastPref, "0") };
+        }
+
+        static void RateMemory(string[] kept)
+        {
+            PlayerPrefs.SetInt(RateAskedPref, int.Parse(kept[0]));
+            PlayerPrefs.SetInt(RateTimesPref, int.Parse(kept[1]));
+            PlayerPrefs.SetString(RateLastPref, kept[2]);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Rated from Settings: never asked again.</summary>
         static void MarkRateAsked() { PlayerPrefs.SetInt(RateAskedPref, 1); PlayerPrefs.Save(); }
 
         /// <summary>A good moment just happened: ask once the screen is clear again.</summary>
@@ -44,22 +80,18 @@ namespace LastTide.Game
             if ((_rateIn -= Time.unscaledDeltaTime) > 0) return;
             _rateIn = -1;
             if (RateAsked) return;
-            MarkRateAsked();
-            Confirm("Enjoying Last Tide?",
-                "If you're having fun on the island, a quick rating on " + StoreName + " helps other castaways find it.",
-                "RATE IT", RequestRating, null, "NO THANKS");
-        }
-
-        /// <summary>Apple's in-app rating sheet (the App Store page where that isn't available); the Play page on Android.</summary>
-        static void RequestRating()
-        {
-#if UNITY_ANDROID && !UNITY_EDITOR
-            OpenPlayPage();
-#else
 #if UNITY_IOS && !UNITY_EDITOR
-            if (UnityEngine.iOS.Device.RequestStoreReview()) return;
-#endif
-            Application.OpenURL(ReviewUrl);
+            NoteRateAsk();
+            UnityEngine.iOS.Device.RequestStoreReview();
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var review = new AndroidJavaClass("com.rushingtech.lasttide.TideReview"))
+                    review.CallStatic("ask", player.GetStatic<AndroidJavaObject>("currentActivity"));
+                NoteRateAsk();      // counted once the ask reached Play; a failed call waits for the next good moment
+            }
+            catch (System.Exception) { }
 #endif
         }
 

@@ -5,6 +5,7 @@
 
   - ICLOUD (key-value storage: the island's save follows the player's iCloud, Game/Platform/CloudSave.cs)
   - APPLE_ID_AUTH (Sign in with Apple, Game/Platform/AppleAccount.cs; primary App ID)
+  - GAME_CENTER (boards and feats, Game/Platform/Lookout.cs)
 
 Both must be on the bundle id before the App Store profile made at export can carry the entitlements that
 Editor/IosCapabilities.cs writes into the Xcode project. Capabilities already on are left alone, so running it
@@ -19,6 +20,7 @@ from iap import call, pages, BUNDLE_ID  # noqa: E402  (same token and retries)
 WANT = {
     "ICLOUD": [{"key": "ICLOUD_VERSION", "options": [{"key": "XCODE_6", "enabled": True}]}],
     "APPLE_ID_AUTH": [{"key": "APPLE_ID_AUTH_APP_CONSENT", "options": [{"key": "PRIMARY_APP_CONSENT", "enabled": True}]}],
+    "GAME_CENTER": [],
 }
 
 

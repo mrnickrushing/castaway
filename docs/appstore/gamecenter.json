@@ -1,0 +1,23 @@
+{
+  "boards": [
+    {"id": "lt.board.level", "ref": "Survivor level", "name": "Survivor Level", "suffix": " level", "suffixOne": " level"},
+    {"id": "lt.board.pirates", "ref": "Pirates driven off", "name": "Pirates Driven Off", "suffix": " pirates", "suffixOne": " pirate"},
+    {"id": "lt.board.isles", "ref": "Islands reached", "name": "Islands Reached", "suffix": " islands", "suffixOne": " island"}
+  ],
+  "feats": [
+    {"id": "lt.feat.first_shelter", "name": "Roof Over Your Head", "before": "Finish building anything at camp.", "after": "You built your first shelter on the beach.", "points": 10, "glyph": "hut"},
+    {"id": "lt.feat.level_5", "name": "Finding Your Feet", "before": "Reach survivor level 5.", "after": "Survivor level 5: the island is starting to feel like home.", "points": 10, "glyph": "5"},
+    {"id": "lt.feat.level_10", "name": "Sun-Bleached", "before": "Reach survivor level 10.", "after": "Survivor level 10, and still standing.", "points": 20, "glyph": "10"},
+    {"id": "lt.feat.level_20", "name": "Island Born", "before": "Reach survivor level 20.", "after": "Survivor level 20: nobody remembers the ship any more.", "points": 40, "glyph": "20"},
+    {"id": "lt.feat.level_30", "name": "Lord of the Tideline", "before": "Reach survivor level 30.", "after": "Survivor level 30. The island answers to you.", "points": 80, "glyph": "30"},
+    {"id": "lt.feat.pirates_10", "name": "Not On My Beach", "before": "Drive off 10 pirates.", "after": "Ten pirates sent back to their boats.", "points": 15, "glyph": "swords"},
+    {"id": "lt.feat.pirates_50", "name": "Terror of the Cove", "before": "Drive off 50 pirates.", "after": "Fifty pirates driven off: they tell stories about you now.", "points": 35, "glyph": "swords"},
+    {"id": "lt.feat.pirates_200", "name": "Scourge of the Brethren", "before": "Drive off 200 pirates.", "after": "Two hundred pirates. The Brethren give your island a wide berth.", "points": 75, "glyph": "swords"},
+    {"id": "lt.feat.first_voyage", "name": "Over the Horizon", "before": "Sail your raft to another island.", "after": "You left the beach behind and found land across the water.", "points": 15, "glyph": "sail"},
+    {"id": "lt.feat.three_isles", "name": "Island Hopper", "before": "Reach three different islands.", "after": "Three islands charted by raft.", "points": 30, "glyph": "sail"},
+    {"id": "lt.feat.every_isle", "name": "Every Shore", "before": "Reach every island in the chain.", "after": "Every island in the chain has your footprints on it.", "points": 100, "glyph": "compass"},
+    {"id": "lt.feat.companion", "name": "Never Alone", "before": "Gain a second companion.", "after": "Two companions now: the nights are less lonely.", "points": 20, "glyph": "paw"},
+    {"id": "lt.feat.ten_builds", "name": "Camp Becomes Village", "before": "Finish ten builds.", "after": "Ten builds finished: this is a village now.", "points": 30, "glyph": "hut"},
+    {"id": "lt.feat.hundred_foes", "name": "Hundred Fights", "before": "Win 100 fights on the island.", "after": "A hundred fights won against everything the island sent.", "points": 40, "glyph": "fist"}
+  ]
+}
