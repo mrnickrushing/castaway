@@ -162,6 +162,7 @@ namespace LastTide.Game
                 });
                 else Setting(ref y, "Back up your island with Google Play Games", "SIGN IN", () =>
                     PlayCloud.SignIn(ok => { if (ok) Telemetry.Record("Account.signedIn", ("Account.provider", "playGames")); else Toast("Couldn't sign in to Google Play Games"); if (_helpOpen) RefreshHelp(); }));
+                if (PlayCloud.SignedIn) Setting(ref y, "Google Play Games: your boards and feats", "OPEN", Lookout.Open);
                 AccountRows(ref y);
             }
             else
