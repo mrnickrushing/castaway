@@ -137,7 +137,7 @@ namespace LastTide.Game
         void WriteToUs()
         {
             Telemetry.Record("Feedback.opened");
-            string body = "\n\n\n---\nLast Tide " + Application.version + "\nPhone: " + SystemInfo.deviceModel + "\nSystem: " + SystemInfo.operatingSystem;
+            string body = "\r\n\r\n\r\n---\r\nLast Tide " + Application.version + "\r\nPhone: " + SystemInfo.deviceModel + "\r\nSystem: " + SystemInfo.operatingSystem;
             Application.OpenURL("mailto:" + FeedbackAddress + "?subject=" + System.Uri.EscapeDataString("Last Tide feedback")
                 + "&body=" + System.Uri.EscapeDataString(body));
         }
