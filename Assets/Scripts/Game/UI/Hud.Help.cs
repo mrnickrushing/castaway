@@ -130,6 +130,18 @@ namespace LastTide.Game
         }
 
         /// <summary>The game's web pages (GitHub Pages, branch gh-pages): privacy policy and support.</summary>
+        /// <summary>Settings: an email to the studio, already carrying what a reply needs (game, version, phone, system),
+        /// so a castaway can say what happened in their own words. Testers asked for a way to reach us from inside the game.</summary>
+        public const string FeedbackAddress = "nickrushing@rushingtechnologies.com";
+
+        void WriteToUs()
+        {
+            Telemetry.Record("Feedback.opened");
+            string body = "\r\n\r\n\r\n---\r\nLast Tide " + Application.version + "\r\nPhone: " + SystemInfo.deviceModel + "\r\nSystem: " + SystemInfo.operatingSystem;
+            Application.OpenURL("mailto:" + FeedbackAddress + "?subject=" + System.Uri.EscapeDataString("Last Tide feedback")
+                + "&body=" + System.Uri.EscapeDataString(body));
+        }
+
         public const string Site = "https://mrnickrushing.github.io/castaway/";
         public const string PrivacyUrl = Site + "privacy.html", SupportUrl = Site + "support.html";
 
@@ -182,6 +194,7 @@ namespace LastTide.Game
             Setting(ref y, "Tell a friend about Last Tide", "SHARE", () => { if (Bottle.Throw()) Telemetry.Record("Share.opened"); else Toast("Sharing works on a phone"); });
             Setting(ref y, "Privacy policy", "READ", () => Application.OpenURL(PrivacyUrl));
             Setting(ref y, "Help and support", "OPEN", () => Application.OpenURL(SupportUrl));
+            Setting(ref y, "Send feedback or report a problem (" + FeedbackAddress + ")", "WRITE", WriteToUs);
             Setting(ref y, "Start a new game (erases this one)", "START OVER", () => Confirm("Start over?", "Your island, camp and backpack will be gone for good. Purchases stay with your " + (OnAndroid ? "Google Play" : "Apple") + " account and can be restored.", "START OVER", () =>
             {
                 SaveSystem.Delete();
