@@ -42,6 +42,10 @@ namespace LastTide.Game
         public static string PlayerName { get; private set; } = "";
         /// <summary>Play Games' id for the signed-in player ("" when signed out).</summary>
         public static string PlayerId { get; private set; } = "";
+        const string LastPref = "play.last";
+        /// <summary>The Play Games player this device is, or last was, signed in as ("" if never): a deletion that
+        /// has to wait is owed to this player's saved game and to nobody else's.</summary>
+        public static string LastPlayer { get { return PlayerId.Length > 0 ? PlayerId : PlayerPrefs.GetString(LastPref, ""); } }
 
         /// <summary>A score or feat posted to Play Games came back: the ticket it was sent with and whether it was taken.</summary>
         public static event Action<string, bool> Posted;
@@ -206,6 +210,7 @@ namespace LastTide.Game
             PlayerName = p.Length > 1 ? p[1] : "";
             string before = PlayerId;
             PlayerId = p.Length > 0 ? p[0] : "";
+            if (PlayerId.Length > 0) { PlayerPrefs.SetString(LastPref, PlayerId); PlayerPrefs.Save(); }
             _checking = -1;
             bool was = SignedIn;
             if (was && before != PlayerId) Forget();   // another player now: nothing of the last one's save carries over

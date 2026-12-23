@@ -64,7 +64,14 @@ namespace LastTide.Game
         public static void Buy(string productId, Action<bool, string> done = null)
         {
             G.Session.BeginPurchase(productId);
-            GameRoot.Instance.Save();
+            if (!GameRoot.Instance.SaveSurely())
+            {
+                // Without the marker on disk, a charge followed by a crash could never be delivered: don't open checkout.
+                G.Session.EndPurchase(productId);
+                Telemetry.Record("Purchase.failed", ("Purchase.product", productId), ("Purchase.reason", "save"));
+                if (done != null) done(false, "Couldn't save just now, so nothing was bought. Free some space on your phone and try again.");
+                return;
+            }
             Telemetry.Record("Purchase.started", ("Purchase.product", productId));
             Current.Purchase(productId, (outcome, txOrMessage) =>
             {

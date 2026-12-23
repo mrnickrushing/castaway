@@ -420,6 +420,8 @@ namespace LastTide.Game
         }
 
         public void Save() { if (SaveSystem.Save(G.Session.State)) CloudSave.Push(G.Session.State); }
+        /// <summary>Saves and says whether it reached the disk (a purchase must not start on a save that didn't).</summary>
+        public bool SaveSurely() { if (!SaveSystem.Save(G.Session.State)) return false; CloudSave.Push(G.Session.State); return true; }
 
         /// <summary>After passing out: wake at the shelter if there is one, else back on the beach.</summary>
         public void Respawn()
