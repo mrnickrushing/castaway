@@ -117,13 +117,24 @@ namespace LastTide.Game
 
         /// <summary>Delete account couldn't reach the cloud copy (offline, or not signed in to Play Games): it is
         /// erased the first time the cloud can be reached, before anything else is written there.</summary>
-        public static void EraseLater() { PlayerPrefs.SetInt(ErasePref, 1); PlayerPrefs.Save(); }
+        public static void EraseLater(string whose) { PlayerPrefs.SetInt(ErasePref, 1); PlayerPrefs.SetString(EraseForPref, whose ?? ""); PlayerPrefs.Save(); }
+        const string EraseForPref = "cloud.erasefor";
 
         static void FinishErase()
         {
             if (PlayerPrefs.GetInt(ErasePref, 0) == 0 || !Available) return;
+            // Another Play Games player signed in on this phone since: their island is not the one that was deleted.
+            // The deletion stays owed until its own player is back.
+            string whose = PlayerPrefs.GetString(EraseForPref, "");
+            if (PlayCloud.Supported)
+            {
+                // Never signed in to Play Games on this phone before deleting: no island of theirs was ever put there.
+                if (whose.Length == 0) { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseForPref); PlayerPrefs.Save(); return; }
+                if (PlayCloud.PlayerId != whose) return;
+            }
             LTCloudRemove(SaveKey); LTCloudRemove(MetaKey); Commit("", true);
             PlayerPrefs.DeleteKey(ErasePref);
+            PlayerPrefs.DeleteKey(EraseForPref);
             PlayerPrefs.DeleteKey(FreshPref);
             PlayerPrefs.Save();
             Debug.Log("[LastTide] erased the cloud copy left from Delete account");

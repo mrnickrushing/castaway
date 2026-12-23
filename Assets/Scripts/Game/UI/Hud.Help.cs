@@ -193,6 +193,7 @@ namespace LastTide.Game
             Setting(ref y, "Enjoying Last Tide? Rate it on " + (OnAndroid ? "Google Play" : "the App Store"), "RATE", () => { Telemetry.Record("Rate.settingsTapped"); OpenStoreReview(); });
             Setting(ref y, "Tell a friend about Last Tide", "SHARE", () => { if (Bottle.Throw()) Telemetry.Record("Share.opened"); else Toast("Sharing works on a phone"); });
             Setting(ref y, "Privacy policy", "READ", () => Application.OpenURL(PrivacyUrl));
+            if (Ads.ChoicesOwed) Setting(ref y, "Advert privacy choices", "OPEN", () => Ads.ReopenChoices(ok => { if (!ok) Toast("Couldn't open the choices just now. Try again in a moment."); }));
             Setting(ref y, "Help and support", "OPEN", () => Application.OpenURL(SupportUrl));
             Setting(ref y, "Send feedback or report a problem (" + FeedbackAddress + ")", "WRITE", WriteToUs);
             Setting(ref y, "Start a new game (erases this one)", "START OVER", () => Confirm("Start over?", "Your island, camp and backpack will be gone for good. Purchases stay with your " + (OnAndroid ? "Google Play" : "Apple") + " account and can be restored.", "START OVER", () =>
@@ -318,10 +319,11 @@ namespace LastTide.Game
                     AppleAccount.SignOut();
                     GoogleSignIn.SignOut();
                     Lookout.Forget();
+                    string whose = PlayCloud.LastPlayer;   // read before the preferences are wiped
                     SaveSystem.Delete();
                     PlayerPrefs.DeleteAll();
                     PlayerPrefs.Save();
-                    if (!erased) CloudSave.EraseLater();   // offline or signed out of Play Games: erased the moment it can be
+                    if (!erased) CloudSave.EraseLater(whose);   // offline or signed out of Play Games: erased the moment it can be
                     Telemetry.Forget();
                     if (!sharing) Telemetry.Sharing = false;
                     RateMemory(rateKept);
