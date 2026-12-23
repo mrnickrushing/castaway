@@ -100,8 +100,10 @@ namespace LastTide.Game
             Telemetry.Record("Purchase.restorePressed");
             Store.Current.Restore(n =>
             {
-                Telemetry.Record("Purchase.restored", ("Purchase.count", n.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-                Toast(n > 0 ? "Restored " + n + " purchase" + (n == 1 ? "" : "s") : "Nothing to restore");
+                if (n < 0) Telemetry.Record("Purchase.restoreFailed");
+                else Telemetry.Record("Purchase.restored", ("Purchase.count", n.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                Toast(n > 0 ? "Restored " + n + " purchase" + (n == 1 ? "" : "s") : n < 0 ? "Couldn't ask the shop just now. Try again when you're online." : "Nothing to restore");
+                if (n > 0 && GameRoot.Instance != null) GameRoot.Instance.SaveSurely();      // what came back is kept at once, not at the next autosave
                 _dirty = true;
                 RefreshShop();
             });

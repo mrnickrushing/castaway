@@ -305,12 +305,13 @@ namespace LastTide.Game
 
         public void Restore(Action<int> done)
         {
-            if (!_booted || Switching) { done(0); return; }
+            // A negative count means the shop could not be asked at all, which is not the same as owning nothing.
+            if (!_booted || Switching) { done(-1); return; }
             int tide = _tide;
             _purchases.RestorePurchases((info, error) =>
             {
-                if (error != null) { done(0); return; }
-                if (tide != _tide || Switching || G.Session == null) { done(0); return; }   // signed out, switched or deleted meanwhile
+                if (error != null) { done(-1); return; }
+                if (tide != _tide || Switching || G.Session == null) { done(-1); return; }   // signed out, switched or deleted meanwhile
                 done(G.Session.RestoreNonConsumables(info.AllPurchasedProductIdentifiers));
             });
         }
