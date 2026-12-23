@@ -129,8 +129,12 @@ namespace LastTide.Game
             if (PlayCloud.Supported)
             {
                 // Never signed in to Play Games on this phone before deleting: no island of theirs was ever put there.
-                if (whose.Length == 0) { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseForPref); PlayerPrefs.Save(); return; }
-                if (PlayCloud.PlayerId != whose) return;
+                // (No owner on record at all: the deletion was asked for by an older build, and goes as it always did.)
+                if (PlayerPrefs.HasKey(EraseForPref))
+                {
+                    if (whose.Length == 0) { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseForPref); PlayerPrefs.Save(); return; }
+                    if (PlayCloud.PlayerId != whose) return;
+                }
             }
             LTCloudRemove(SaveKey); LTCloudRemove(MetaKey); Commit("", true);
             PlayerPrefs.DeleteKey(ErasePref);
