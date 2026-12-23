@@ -64,12 +64,16 @@ namespace LastTide.Game
             _started = true;
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
             MobileAds.RaiseAdEventsOnUnityMainThread = true;
+            // The consent answers come back through the plugin's main-thread queue, which normally only exists once
+            // the advert SDK has started. Start the queue now, or the answer that starts the SDK would never arrive.
+            GoogleMobileAds.Common.MobileAdsEventExecutor.Initialize();
             SettleConsent();
 #endif
         }
 
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
         static bool _running;          // the advert SDK has been started (only ever after consent allows requests)
+        static int _answer;            // goes up when the privacy choices change: an advert fetched before is not kept
         static float _consentAt;       // when to ask the consent service again after it couldn't be reached
 
         static void SettleConsent()
@@ -85,7 +89,7 @@ namespace LastTide.Game
                     if (!_running) _consentAt = Time.unscaledTime + 180;
                     return;
                 }
-                ConsentForm.LoadAndShowConsentFormIfRequired(_ => Run());
+                ConsentForm.LoadAndShowConsentFormIfRequired(_ => { Run(); if (!_running) _consentAt = Time.unscaledTime + 180; });
             });
         }
 
@@ -122,6 +126,7 @@ namespace LastTide.Game
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
             ConsentForm.ShowPrivacyOptionsForm(failed =>
             {
+                _answer++;
                 if (_ad != null) { _ad.Destroy(); _ad = null; }
                 if (ConsentInformation.CanRequestAds()) { if (_running) Load(); else Run(); }
                 if (done != null) done(failed == null);
@@ -147,10 +152,12 @@ namespace LastTide.Game
             _loading = true; _retryAt = 0;
             var request = new AdRequest();
             request.Extras.Add("npa", "1");       // non-personalised: no tracking
+            int asked = _answer;
             RewardedAd.Load(RewardedUnit, request, (ad, error) =>
             {
                 _loading = false;
                 if (error != null || ad == null) { _retryAt = Time.unscaledTime + 60; return; }
+                if (asked != _answer) { ad.Destroy(); _retryAt = Time.unscaledTime + 1; return; }   // fetched under choices since changed
                 _ad = ad;
             });
         }

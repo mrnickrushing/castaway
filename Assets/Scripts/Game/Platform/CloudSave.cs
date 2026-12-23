@@ -126,7 +126,12 @@ namespace LastTide.Game
             // Another Play Games player signed in on this phone since: their island is not the one that was deleted.
             // The deletion stays owed until its own player is back.
             string whose = PlayerPrefs.GetString(EraseForPref, "");
-            if (whose.Length > 0 && PlayCloud.PlayerId.Length > 0 && PlayCloud.PlayerId != whose) return;
+            if (PlayCloud.Supported)
+            {
+                // Never signed in to Play Games on this phone before deleting: no island of theirs was ever put there.
+                if (whose.Length == 0) { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseForPref); PlayerPrefs.Save(); return; }
+                if (PlayCloud.PlayerId != whose) return;
+            }
             LTCloudRemove(SaveKey); LTCloudRemove(MetaKey); Commit("", true);
             PlayerPrefs.DeleteKey(ErasePref);
             PlayerPrefs.DeleteKey(EraseForPref);
