@@ -19,6 +19,7 @@ namespace LastTide.Tests
             Session.UtcOffsetSeconds = 0;
             var g = new Session(GameState.New());
             g.RealNow = () => Now;
+            g.ForcedSky = 0;       // fair weather unless a test asks for something else
             return Seed(g, seed);
         }
 

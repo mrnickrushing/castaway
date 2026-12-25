@@ -140,6 +140,7 @@ namespace LastTide.Core
         /// <summary>True when the node is there to harvest (not used up, or grown back).</summary>
         public bool Standing(string key, string kind)
         {
+            if (Out(kind)) return false;
             var n = Node(key, false);
             if (n == null) return true;
             var d = Content.Nodes[kind];
@@ -197,6 +198,7 @@ namespace LastTide.Core
         public bool Harvest(string key, string kind)
         {
             if (!Standing(key, kind) || Blocked(kind) != null) return false;
+            if (kind == "bottle") return OpenBottle() != null;
             var d = Content.Nodes[kind];
             var n = Node(key, true);
             n.hitsUsed++;
@@ -219,6 +221,8 @@ namespace LastTide.Core
             if (kind == "hatchet_pickup") SetFlag("got_hatchet");
             if (kind == "plan") FindPlan(State.location);
             if (kind == "fishspot" && HasPerk("perk_weir") && _rng.NextDouble() < 0.5) Give("fish", 1);
+            if (kind == "fishspot" && Sky != Sky.Fair && _rng.NextDouble() < 0.35) Give("fish", 1);       // they bite in the rain
+            if (kind == "tidepool" && IsNight && _rng.NextDouble() < 0.25) Give("pearl", 1);            // the pools give up more after dark
             RollPossibleLoot();
             AddXp(2);
             if (d.Needs != ToolUse.None) Wear(ToolFor(d.Needs));
@@ -244,7 +248,7 @@ namespace LastTide.Core
             if (id.StartsWith("pet_")) { UnlockPet(id.Substring(4)); Changed?.Invoke(); return n; }
             if (Content.Item(id) == null) return n;   // not a thing in this game: nothing goes in (it would show as a blank tile)
             int got = Inventory.Add(State.backpack, id, n);
-            if (got > 0) { TripGained(id, got); Gained?.Invoke(id, got); }
+            if (got > 0) { TripGained(id, got); Gained?.Invoke(id, got); if (Content.IslandOf(id) != null && Content.IslandOf(id).Ingredient == id) SetFlag("found_" + id); }
             if (got > 0 && Content.Item(id) != null && Content.Item(id).Kind == ItemKind.Weapon && State.equipped < 0) AutoEquip();
             return got;
         }

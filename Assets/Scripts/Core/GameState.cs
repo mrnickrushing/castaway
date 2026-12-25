@@ -131,6 +131,7 @@ namespace LastTide.Core
         public string pet;                  // companion at heel
         public double savedAt;              // real time (unix seconds) of the last save, for the iCloud copy
         public bool noReminders;            // the player turned reminder notifications off (settings)
+        public int bottleDay = -1;          // the last local day the beach's bottle was opened (Session.Tides)
 
         public static GameState New()
         {
