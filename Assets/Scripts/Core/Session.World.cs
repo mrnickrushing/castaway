@@ -25,6 +25,7 @@ namespace LastTide.Core
         public void AddXp(int n)
         {
             if (n <= 0) return;
+            n = (int)Math.Round(n * XpScale);
             if (State.trip != null) State.trip.xp += n;
             AddSeasonPoints(n);
             State.xp += n;
@@ -151,7 +152,7 @@ namespace LastTide.Core
         void RollPossibleLoot()
         {
             var here = Here;
-            if (here.Home || here.PossibleLoot.Length == 0 || _rng.NextDouble() > 0.14) return;
+            if (here.Home || here.PossibleLoot.Length == 0 || _rng.NextDouble() > FindChance) return;
             var id = here.PossibleLoot[_rng.Next(here.PossibleLoot.Length)];
             Give(id, id == "doubloon" ? 3 : 1);
         }

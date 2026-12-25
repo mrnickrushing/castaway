@@ -22,23 +22,8 @@ namespace LastTide.Game
         /// <summary>A feat: its id (after <see cref="Feat"/>) and when the save has earned it.</summary>
         sealed class Mark { public string Id; public System.Func<Session, bool> Earned; }
 
-        static readonly Mark[] Marks =
-        {
-            new Mark { Id = "first_shelter", Earned = s => s.State.builds.Any(b => b.done) },
-            new Mark { Id = "level_5", Earned = s => s.State.level >= 5 },
-            new Mark { Id = "level_10", Earned = s => s.State.level >= 10 },
-            new Mark { Id = "level_20", Earned = s => s.State.level >= 20 },
-            new Mark { Id = "level_30", Earned = s => s.State.level >= 30 },
-            new Mark { Id = "pirates_10", Earned = s => s.State.pirates >= 10 },
-            new Mark { Id = "pirates_50", Earned = s => s.State.pirates >= 50 },
-            new Mark { Id = "pirates_200", Earned = s => s.State.pirates >= 200 },
-            new Mark { Id = "first_voyage", Earned = s => IslesReached(s) >= 1 },
-            new Mark { Id = "three_isles", Earned = s => IslesReached(s) >= 3 },
-            new Mark { Id = "every_isle", Earned = s => Content.Islands.Count > 0 && Content.Islands.All(i => s.State.flags.Contains(Visited + i.Location)) },
-            new Mark { Id = "companion", Earned = s => s.OwnedPets.Count >= 2 },
-            new Mark { Id = "ten_builds", Earned = s => s.State.builds.Count(b => b.done) >= 10 },
-            new Mark { Id = "hundred_foes", Earned = s => s.State.kills >= 100 },
-        };
+        // The same feats the journal shows and pays for (Core's Tides.Feats): one table, so the two can't drift apart.
+        static readonly Mark[] Marks = Tides.Feats.Select(f => new Mark { Id = f.Id, Earned = f.Earned }).ToArray();
 
         // Arriving somewhere sets visited_<place> (Session.World); home doesn't count as a voyage.
         const string Visited = "visited_";

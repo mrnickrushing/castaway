@@ -189,6 +189,10 @@ namespace LastTide.Game
                 dens.Add("boar", p);
                 Take(p, 14f);
             }
+            // The day's bottle, washed up on clear sand near where the castaway came ashore. Placed last, so the dice it
+            // uses move nothing else on the island. The session says when it's there.
+            var bottleAt = Find(q => { float d = Vector3.Distance(q, Island.Start); return d > 6 && d < 16 && Island.Distance01(q.x, q.z) > 0.82f; }, 4f, Island.Start + new Vector3(7.5f, 0, -6f));
+            NodeSpot.Create(nodes, "bottle", "bottle#0", Island.Ground(bottleAt), Models.Bottle(), 1.5f, 0);
         }
 
         static void Count(string kind, int n, Transform parent, System.Func<Vector3, bool> ok, float space, System.Func<string, int, MeshBuilder> model, float ring, float obstacle)
@@ -263,6 +267,8 @@ namespace LastTide.Game
                 ShipSpot.Create(nodes, Island.Ground(shore));
             }
             PlanSpot(nodes, loc);
+            // Pools that shine only after dark, along the waterline. Placed after everything else so no key or den moves.
+            Count("moonpool", 3, nodes, p => { float d = Island.Distance01(p.x, p.z); return d > 0.86f && d < 0.98f; }, 5f, (k, i) => Models.MoonPool(i), 2.2f, 0);
             BeachDressing(world, loc);
         }
 

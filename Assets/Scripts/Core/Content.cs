@@ -169,6 +169,7 @@ namespace LastTide.Core
             Node("hatchet_pickup", "Hatchet", ToolUse.None, 0.6f, 1, -1f, new[] { I("hatchet", 1) }, null);
             ExtendBase();
             ExtendIslands();
+            ExtendTides();
         }
 
         public static ItemCount I(string id, int n) { return new ItemCount(id, n); }

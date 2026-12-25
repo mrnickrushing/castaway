@@ -27,7 +27,7 @@ namespace LastTide.Core
         public bool Settled { get { return (Built("shelter") && Day >= 2) || State.level >= 3; } }
 
         /// <summary>How far an animal or raider notices the castaway: further at night, much less when sneaking.</summary>
-        public float AggroScale(bool sneaking) { return (IsNight ? NightAggro : 1f) * (sneaking ? 0.45f : 1f); }
+        public float AggroScale(bool sneaking) { return (IsNight ? NightAggro : 1f) * (sneaking ? 0.45f : 1f) * AggroMood; }
 
         // ------------------------------------------------------------------ Biscuit
 
@@ -64,7 +64,7 @@ namespace LastTide.Core
                 var here = Here;
                 var pool = here.Home ? new[] { "scrap", "cloth", "rope", "bandage", "water", "coconut", "nails" } : here.MainLoot.Concat(here.PossibleLoot).ToArray();
                 var rng = new Random(key.GetHashCode() ^ (int)(Now / 60));
-                int items = 2 + rng.Next(3);
+                int items = Math.Min(8, 2 + rng.Next(3) + BagExtra);
                 for (int i = 0; i < items; i++)
                 {
                     var id = pool[rng.Next(pool.Length)];
