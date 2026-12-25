@@ -94,7 +94,7 @@ namespace LastTide.Core
         /// <summary>The rare one: at most one of these in a rotation.</summary>
         public static readonly List<OfferDef> Rare = new List<OfferDef>
         {
-            new OfferDef { Id = "rare_chest", Name = "A Captain's Chest", Blurb = "Locked, heavy, and nobody's asking where it came from.", Price = 90, Items = new[] { Content.I("gold_chest", 1) } },
+            new OfferDef { Id = "rare_chest", Name = "A Captain's Chest", Blurb = "Locked, heavy, and nobody's asking where it came from.", Price = 120, Items = new[] { Content.I("gold_chest", 1) } },
             new OfferDef { Id = "rare_pearls", Name = "A Diver's Pouch", Blurb = "Pearls from somewhere deep. He won't say where.", Price = 60, Items = new[] { Content.I("pearl", 4) } },
             new OfferDef { Id = "rare_crates", Name = "Wrecker's Haul", Blurb = "Three crates off a ship that never made port.", Price = 70, Items = new[] { Content.I("supply_crate", 3) } },
         };
@@ -239,7 +239,8 @@ namespace LastTide.Core
         public const int PageCoins = 20, CompanyCoins = 30;
         public const string CompanyPage = "company";
 
-        bool FoundMaterial(IslandDef i) { return Flag("found_" + i.Ingredient) || HasPerk(i.Perk); }
+        // Saves from before the journal have no flag: the material in the backpack or the camp chest counts too.
+        bool FoundMaterial(IslandDef i) { return Flag("found_" + i.Ingredient) || HasPerk(i.Perk) || Count(i.Ingredient) > 0 || Inventory.Count(State.chest, i.Ingredient) > 0; }
 
         /// <summary>A journal page: an island's four lines, or (id <see cref="CompanyPage"/>) the people and animals met.</summary>
         public List<JournalLine> Page(string id)
