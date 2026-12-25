@@ -157,7 +157,7 @@ namespace LastTide.Game
             Setting(ref y, "Share anonymous play statistics (where players get stuck; nothing about you)", Telemetry.Sharing ? "ON" : "OFF", () => { Telemetry.Sharing = !Telemetry.Sharing; Telemetry.Switched("statistics", Telemetry.Sharing); RefreshHelp(); });
             var pets = s.OwnedPets;
             if (pets.Count > 1)
-                Setting(ref y, "Companion: " + s.ActivePet.Name, "CHANGE", () =>
+                Setting(ref y, "Companion: " + s.ActivePet.Name + ". " + Session.PetJob(s.ActivePet.Id), "CHANGE", () =>
                 {
                     int i = pets.FindIndex(p => p.Id == s.ActivePet.Id);
                     s.ChoosePet(pets[(i + 1) % pets.Count].Id);

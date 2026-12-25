@@ -41,6 +41,7 @@ namespace LastTide.Game
             if (_offersOpen) { _offersOpen = false; _dirty = true; return Closed(); }
             if (_radioOpen) { _radioOpen = false; _dirty = true; return Closed(); }
             if (_pathOpen) { _pathOpen = false; _dirty = true; return Closed(); }
+            if (_journalOpen) { _journalOpen = false; _dirty = true; return Closed(); }
             if (_seasonOpen) { CloseSeason(); return Closed(); }
             if (_bpOpen) { _bpOpen = false; _dirty = true; return Closed(); }
             if (InvOpen) { CloseAll(); return Closed(); }

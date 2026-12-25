@@ -78,6 +78,15 @@ namespace LastTide.Game
             var gift = UIKit.Button("Gift", safe, null, new Color(0.08f, 0.1f, 0.1f, 0.6f), OpenOffers);
             gift.GetComponent<Image>().sprite = UIKit.Circle; gift.GetComponent<Image>().type = Image.Type.Simple;
             _later.Add(srt.gameObject); _later.Add(gift.gameObject);
+            // The journal, under the season: island pages and feats, with a count of what's waiting to be claimed.
+            var journal = UIKit.Button("Journal", safe, null, new Color(0.08f, 0.1f, 0.1f, 0.6f), OpenJournal);
+            journal.GetComponent<Image>().sprite = UIKit.Circle; journal.GetComponent<Image>().type = Image.Type.Simple;
+            var jrt = (RectTransform)journal.transform;
+            jrt.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-436, -126), new Vector2(84, 84));
+            var jring = UIKit.Img("Ring", jrt, UIKit.RingSprite, new Color(1f, 0.8f, 0.3f, 0.9f)); jring.rectTransform.Fill(2);
+            var ji = UIKit.Img("I", jrt, UIKit.Symbol("check"), Color.white); ji.rectTransform.Fill(20);
+            _journalBadge = Badge(jrt);
+            _later.Add(jrt.gameObject);
             ((RectTransform)gift.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-330, -24), new Vector2(84, 84));
             var gring = UIKit.Img("Ring", gift.transform, UIKit.RingSprite, new Color(1f, 0.8f, 0.3f, 0.9f)); gring.rectTransform.Fill(2);
             var chest = UIKit.ItemArt("gold_chest");

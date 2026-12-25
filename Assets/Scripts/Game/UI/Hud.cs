@@ -66,6 +66,7 @@ namespace LastTide.Game
             BuildBlueprints();
             BuildBuildMode();
             BuildPath();
+            BuildJournal();
             BuildSeason();
             BuildRadio();
             BuildOffers();
@@ -87,6 +88,7 @@ namespace LastTide.Game
             s.Changed += () => _dirty = true;
             s.Died += PassOut;
             s.PlanFound += ShowPlan;
+            s.BottleOpened += ShowBottle;
             s.LevelUp += l => { _levelFlash = 2f; Sfx.Play("levelup"); };
         }
 
@@ -238,7 +240,7 @@ namespace LastTide.Game
             get
             {
                 if (Blocking || _confirm != null || _nameDlg != null || _helpOpen || _shopOpen || _offersOpen || _radioOpen
-                    || _pathOpen || _seasonOpen || _bpOpen || InvOpen || _building || MapOpen || _tutShown != Tut.Done) return false;
+                    || _pathOpen || _journalOpen || _seasonOpen || _bpOpen || InvOpen || _building || MapOpen || _tutShown != Tut.Done) return false;
                 var p = Player.Instance;
                 return p != null && Enemy.Nearest(p.transform.position, 14f) == null;
             }
@@ -429,7 +431,7 @@ namespace LastTide.Game
         {
             Vector2 pos = Vector2.zero;
             bool down = false, began = false;
-            if (TutorialHolding || MapOpen || _radioOpen || _offersOpen || _shopOpen || _helpOpen || StoryPlaying || _confirm != null || _bpOpen || _pathOpen || _seasonOpen || _rewardCard.gameObject.activeSelf || _trip != null || _plan != null || _building || (InvOpen && _station != "radio")) { _finger = -2; Stick = Vector2.zero; return; }
+            if (TutorialHolding || MapOpen || _radioOpen || _offersOpen || _shopOpen || _helpOpen || StoryPlaying || _confirm != null || _bpOpen || _pathOpen || _journalOpen || _seasonOpen || _rewardCard.gameObject.activeSelf || _trip != null || _plan != null || _building || (InvOpen && _station != "radio")) { _finger = -2; Stick = Vector2.zero; return; }
             if (Input.touchCount > 0)
             {
                 for (int i = 0; i < Input.touchCount; i++)
@@ -520,6 +522,7 @@ namespace LastTide.Game
             UpdateWorldLabels();
             UpdateCombat();
             UpdateTrip();
+            UpdateTides();
             UpdatePacing();
             UpdatePops();
             UpdateOverlays();
@@ -536,6 +539,7 @@ namespace LastTide.Game
                 if (_shopOpen) RefreshShop(); else _shop.gameObject.SetActive(false);
                 if (_bpOpen) RefreshBlueprints(); else _bp.gameObject.SetActive(false);
                 if (_pathOpen) RefreshPath(); else _path.gameObject.SetActive(false);
+                RefreshJournal();
                 if (_seasonOpen) RefreshSeason(); else _season.gameObject.SetActive(false);
                 RefreshBuild();
                 if (_helpOpen) RefreshHelp(); else _help.gameObject.SetActive(false);

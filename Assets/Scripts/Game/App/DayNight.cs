@@ -11,6 +11,7 @@ namespace LastTide.Game
     public sealed class DayNight : MonoBehaviour
     {
         public static DayNight Instance { get; private set; }
+        float _gloom;       // 0 fair, 0.5 rain, 1 storm
         Light _sun, _halo;
         public float Night { get; private set; }   // 0 day .. 1 full night
 
@@ -134,15 +135,23 @@ namespace LastTide.Game
             _sun.transform.rotation = Quaternion.Euler(elev, yaw, 0);
             var dayCol = Color.Lerp(SunDay, eve >= dawn ? SunGold : SunDawn, Mathf.Clamp01(dusk));
             _sun.color = Color.Lerp(dayCol, Moon, night);
-            _sun.intensity = Mathf.Lerp(1.95f + dusk * 0.2f, 0.85f, night);
+            // Weather: rain greys the day, a storm darkens it (eased, so the sky never snaps over on the hour).
+            var sky = G.Session != null ? G.Session.Sky : LastTide.Core.Sky.Fair;
+            _gloom = Mathf.MoveTowards(_gloom, GameRoot.Instance != null && GameRoot.Instance.OnMap ? 0 : sky == LastTide.Core.Sky.Storm ? 1f : sky == LastTide.Core.Sky.Rain ? 0.5f : 0f, Time.deltaTime * 0.25f);
+            _sun.intensity = Mathf.Lerp(1.95f + dusk * 0.2f, 0.85f, night) * Mathf.Lerp(1f, 0.4f, _gloom * (1 - night));
             _sun.shadowStrength = Mathf.Lerp(0.85f - dusk * 0.2f, 0.45f, night);   // long evening shadows stay soft
 
             RenderSettings.ambientSkyColor = Color.Lerp(Color.Lerp(SkyDay, new Color(0.78f, 0.6f, 0.62f), dusk * 0.55f), SkyNight, night);
             RenderSettings.ambientEquatorColor = Color.Lerp(Color.Lerp(EqDay, new Color(0.74f, 0.6f, 0.52f), dusk * 0.6f), EqNight, night);
             RenderSettings.ambientGroundColor = Color.Lerp(GroundDay, GroundNight, night);
+            float dull = Mathf.Lerp(1f, 0.6f, _gloom * (1 - night));       // an overcast day: less light from the sky too
+            RenderSettings.ambientSkyColor *= dull; RenderSettings.ambientEquatorColor *= dull; RenderSettings.ambientGroundColor *= dull;
             var dayFog = GameRoot.Instance != null && GameRoot.Instance.OnMap ? FogDay : _look.Fog;
             var fog = Color.Lerp(Color.Lerp(dayFog, FogDusk, dusk * 0.7f), FogNight, night);
+            fog = Color.Lerp(fog, new Color(0.42f, 0.46f, 0.5f) * Mathf.Lerp(1f, 0.35f, night), _gloom * 0.6f);
             RenderSettings.fogColor = fog;
+            Rain.Set(_gloom);
+            RenderSettings.fogStartDistance = Mathf.Lerp(60, 25, _gloom); RenderSettings.fogEndDistance = Mathf.Lerp(220, 120, _gloom);      // GameRoot's fair-weather distances, drawn in by the weather
             if (CameraRig.Instance != null) CameraRig.Instance.Cam.backgroundColor = fog;
             var pl = Player.Instance;
             bool halo = night > 0.01f && pl != null && pl.gameObject.activeInHierarchy;

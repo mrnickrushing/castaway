@@ -97,7 +97,7 @@ namespace LastTide.Game
             _line = 0;
             _typed = 0;
             CloseAll();
-            _radioOpen = _offersOpen = _shopOpen = _helpOpen = _bpOpen = _pathOpen = false;
+            _radioOpen = _offersOpen = _shopOpen = _helpOpen = _bpOpen = _pathOpen = _journalOpen = false;
             if (_building) ExitBuild();
             _story.gameObject.SetActive(true);
             // The chapter of the step this scene opens (a replay from Settings shows its own chapter, not today's).

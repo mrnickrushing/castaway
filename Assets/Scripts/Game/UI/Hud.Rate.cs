@@ -76,7 +76,7 @@ namespace LastTide.Game
         {
             if (_rateIn < 0) return;
             // Wait for the reward card, a story scene, the map or an open panel to be gone.
-            if (Blocking || MapOpen || _confirm != null || InvOpen || _building || _bpOpen || _radioOpen || _offersOpen || _shopOpen || _helpOpen || _pathOpen || _seasonOpen) return;
+            if (Blocking || MapOpen || _confirm != null || InvOpen || _building || _bpOpen || _radioOpen || _offersOpen || _shopOpen || _helpOpen || _pathOpen || _journalOpen || _seasonOpen) return;
             if ((_rateIn -= Time.unscaledDeltaTime) > 0) return;
             _rateIn = -1;
             if (RateAsked) return;

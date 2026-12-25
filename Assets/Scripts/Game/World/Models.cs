@@ -276,6 +276,38 @@ namespace LastTide.Game
             return mb;
         }
 
+        /// <summary>A corked green bottle half sunk in the sand, a roll of paper in it.</summary>
+        public static MeshBuilder Bottle()
+        {
+            var mb = new MeshBuilder { Surf = SurfaceKind.None };
+            var glass = new Color(0.25f, 0.55f, 0.42f); var a = new Vector3(-0.22f, 0.12f, 0); var b = new Vector3(0.12f, 0.2f, 0.05f);
+            mb.Mat(0.9f);
+            mb.Cylinder(a, b, 0.11f, 0.11f, 10, glass);
+            mb.Cylinder(b, b + (b - a).normalized * 0.16f, 0.1f, 0.04f, 10, glass);
+            mb.Cylinder(b + (b - a).normalized * 0.16f, b + (b - a).normalized * 0.26f, 0.04f, 0.04f, 8, glass);
+            mb.Mat(0f);
+            mb.Cylinder(b + (b - a).normalized * 0.26f, b + (b - a).normalized * 0.31f, 0.045f, 0.04f, 8, Palette.WoodPale);
+            mb.Cylinder(Vector3.Lerp(a, b, 0.2f), Vector3.Lerp(a, b, 0.8f), 0.05f, 0.05f, 6, new Color(0.93f, 0.88f, 0.72f));
+            return mb;
+        }
+
+        /// <summary>A tide pool that holds the moon: pale stones round bright water and a pearl-white gleam in it.</summary>
+        public static MeshBuilder MoonPool(float seed)
+        {
+            var mb = new MeshBuilder { Surf = SurfaceKind.Stone };
+            for (int i = 0; i < 8; i++)
+            {
+                var p = Quaternion.Euler(0, i * 45 + seed * 31, 0) * new Vector3(1.0f + Hash(seed + 9, i) * 0.25f, 0, 0);
+                float s = 0.3f + Hash(seed + 9, i + 5) * 0.25f;
+                Rock(mb, p + Vector3.up * 0.05f, new Vector3(s * 1.3f, s, s), seed + i + 40, Tropic.Rock);
+            }
+            mb.Surf = SurfaceKind.None;
+            mb.Mat(0.95f);
+            mb.Cylinder(new Vector3(0, -0.05f, 0), new Vector3(0, 0.06f, 0), 1.05f, 1.05f, 12, new Color(0.55f, 0.85f, 0.95f));
+            mb.Sphere(new Vector3(0.2f, 0.1f, -0.1f), Vector3.one * 0.13f, 8, new Color(0.97f, 0.97f, 0.92f));
+            return mb;
+        }
+
         public static MeshBuilder TidePool(float seed)
         {
             var mb = new MeshBuilder { Surf = SurfaceKind.Stone };

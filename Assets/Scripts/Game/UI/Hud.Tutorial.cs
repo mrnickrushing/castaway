@@ -140,7 +140,7 @@ namespace LastTide.Game
         {
             if (StoryPlaying || Cinema.Playing || LoadingScreen.Active || _passOut > 0 || MapOpen || Player.Instance == null) return true;
             if (_trip != null || _plan != null || _confirm != null || _rewardCard.gameObject.activeSelf) return true;
-            if (_radioOpen || _offersOpen || _shopOpen || _helpOpen || _pathOpen || _seasonOpen || _building || InvOpen) return true;
+            if (_radioOpen || _offersOpen || _shopOpen || _helpOpen || _pathOpen || _journalOpen || _seasonOpen || _building || InvOpen) return true;
             if (_bpOpen && step != Tut.Craft) return true;
             return !G.Session.AtHome;
         }

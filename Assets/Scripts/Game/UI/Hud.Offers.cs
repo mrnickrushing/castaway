@@ -21,7 +21,7 @@ namespace LastTide.Game
             ((RectTransform)x.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-60, -40), new Vector2(120, 120));
             foreach (int dir in new[] { -1, 1 })
             {
-                var a = UIKit.Button("Arrow", _offers, dir < 0 ? "<" : ">", new Color(0, 0, 0, 0), () => { _offerIndex = (_offerIndex + dir + World.Offers.Count) % World.Offers.Count; RefreshOffers(); }, 120);
+                var a = UIKit.Button("Arrow", _offers, dir < 0 ? "<" : ">", new Color(0, 0, 0, 0), () => { int n = G.Session.OffersNow.Count; _offerIndex = (_offerIndex + dir + n) % n; RefreshOffers(); }, 120);
                 ((RectTransform)a.transform).Place(new Vector2(dir < 0 ? 0 : 1, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(dir * -150, 0), new Vector2(140, 200));
                 a.GetComponentInChildren<Text>().color = new Color(0.95f, 0.75f, 0.2f);
             }
@@ -43,7 +43,9 @@ namespace LastTide.Game
             _offers.gameObject.SetActive(_offersOpen);
             if (!_offersOpen) return;
             var s = G.Session;
-            var o = World.Offers[_offerIndex];
+            var stock = s.OffersNow;       // this rotation's packs, the rare one and an island's own material
+            _offerIndex = Mathf.Clamp(_offerIndex, 0, stock.Count - 1);
+            var o = stock[_offerIndex];
             Clear(_offerCard); Clear(_offerInfo);
             // The card, tilted like a pack ticket.
             var card = UIKit.Img("Card", _offerCard, UIKit.Round, new Color(0.62f, 0.67f, 0.58f)).rectTransform;
@@ -56,13 +58,13 @@ namespace LastTide.Game
                 var grid = UIKit.Rect("Items", card).Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300, 300));
                 for (int i = 0; i < o.Items.Length && i < 4; i++)
                 {
-                    var c = UIKit.Rect("Item", grid).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2((i % 2) * 150, -(i / 2) * 150), new Vector2(150, 150));
+                    var c = UIKit.Rect("Item", grid).Place(new Vector2(0, 1), new Vector2(0, 1), o.Items.Length == 1 ? new Vector2(75, -75) : new Vector2((i % 2) * 150, -(i / 2) * 150), new Vector2(150, 150));      // one thing sits in the middle
                     UIKit.ItemIcon(c, o.Items[i].id, 130);
                 }
             }
             var timer = UIKit.Label("Timer", card, "◷ " + DayClock(s.OffersLeft), 36, new Color(0.15f, 0.15f, 0.15f), TextAnchor.UpperLeft);
             timer.rectTransform.Fill(); timer.rectTransform.offsetMin = new Vector2(26, 0); timer.rectTransform.offsetMax = new Vector2(0, -22);
-            var limit = UIKit.Label("Limit", card, "Limit: " + s.Bought(o) + "/" + o.Limit, 34, new Color(0.15f, 0.15f, 0.15f), TextAnchor.LowerCenter, false);
+            var limit = UIKit.Label("Limit", card, (_offerIndex + 1) + " of " + stock.Count + "   ·   Limit: " + s.Bought(o) + "/" + o.Limit, 34, new Color(0.15f, 0.15f, 0.15f), TextAnchor.LowerCenter, false);
             limit.rectTransform.Fill(); limit.rectTransform.offsetMin = new Vector2(0, 22);
 
             var name = UIKit.Label("Name", _offerInfo, o.Name.ToUpper(), 52, new Color(0.92f, 0.92f, 0.88f), TextAnchor.UpperCenter);

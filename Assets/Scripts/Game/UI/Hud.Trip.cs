@@ -75,6 +75,8 @@ namespace LastTide.Game
             }
 
             var facts = new List<string>();
+            string grade = Session.TripGrade(t);
+            facts.Add("<color=#FFC24A>TRIP GRADE  " + grade + "</color>  " + (grade == "S" ? "a voyage to tell of" : grade == "A" ? "a fine haul" : grade == "B" ? "a fair day's work" : "home in one piece"));
             if (t.kills.Count > 0)
                 facts.Add("<color=#FF8A70>DEFEATED</color>  " + string.Join(", ", t.kills.OrderByDescending(k => k.n).Select(k => Nb(k.n + " " + Plural(Enemies.All.TryGetValue(k.id, out var e) ? e.Name : k.id, k.n)))));
             if (t.rescued.Count > 0)

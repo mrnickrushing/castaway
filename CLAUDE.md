@@ -315,3 +315,12 @@ several minutes to free up. Only send TestFlight builds when asked.
   `ServerClient` is the OAuth web client "Last Tide sign-in (web)" in Google Cloud project
   `rushingtech-lasttide-games`. Delete signs out of it. The stats worker's `/v1/account/apple` needs the secrets
   `APPLE_SIGNIN_TEAM`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_P8`; `/v1/account/erase` deletes an install's statistics.
+
+- **Tides** (`Core/Session.Tides.cs`, tests `TidesTests`, UI `UI/Hud.Tides.cs`): the day's **bottle** on the home beach
+  (`BottleWaiting`, `OpenBottle`, node `bottle#0`, placed last in the home populate); the **trading post** turns its stock
+  over each rotation (`OffersNow`: four packs from `World.Offers` + `Tides.Stock`, one of `Tides.Rare`, and `mat_<ingredient>`
+  from an island already reached); **weather** by the real hour (`Sky`, `ForcedSky` for tests; `DayNight` dims and
+  `App/Rain.cs` falls; rain brings fish, a storm doubles finds and edges raiders); **moonlit pools** (`moonpool`, stand only
+  at night, placed after `PlanSpot` so no key moves); **companions' jobs** (`PetJob`: carry, finds, watch; never fighting
+  strength); the **journal** (island pages and the 14 **feats**, `Tides.Feats`, which `Lookout` also reports; each pays
+  doubloons once); **trip grades** (`TripGrade` on the BACK AT card); the **week's tide** after Red Jack (`Tide`).
