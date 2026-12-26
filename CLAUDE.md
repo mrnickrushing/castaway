@@ -324,3 +324,7 @@ several minutes to free up. Only send TestFlight builds when asked.
   at night, placed after `PlanSpot` so no key moves); **companions' jobs** (`PetJob`: carry, finds, watch; never fighting
   strength); the **journal** (island pages and the 14 **feats**, `Tides.Feats`, which `Lookout` also reports; each pays
   doubloons once); **trip grades** (`TripGrade` on the BACK AT card); the **week's tide** after Red Jack (`Tide`).
+- **Island Watch widget** (iOS home screen, small and medium): `Session.Shore()` (Core `ShoreReport`) → `Platform/Shorewatch.Post`
+  on pause → `Plugins/iOS/LastTideShorewatch.swift` writes it to the app group `group.com.rushingtech.lasttide` → the widget
+  `Editor/TidesWidget~/TidesWidget.swift` (the `~` keeps Unity from compiling it) reads it. `Editor/IosCapabilities.AddWidget`
+  adds the target (`com.rushingtech.lasttide.tides`) at export. Keep ShoreReport's field names and the Swift `Shore` in step.
