@@ -89,6 +89,34 @@ namespace LastTide.EditorTools
             proj.AddFileToBuild(ext, proj.AddFile(Widget + "/TidesWidget.swift", Widget + "/TidesWidget.swift"));
             proj.AddFile(Widget + "/" + Widget + ".entitlements", Widget + "/" + Widget + ".entitlements");
             proj.SetBuildProperty(ext, "CODE_SIGN_ENTITLEMENTS", Widget + "/" + Widget + ".entitlements");
+
+            // Apple's required-reason list: both sides touch the app group's defaults (reason 1C8F.1).
+            const string Defaults = "NSPrivacyAccessedAPICategoryUserDefaults", Shared = "1C8F.1";
+            var privacy = new PlistDocument();
+            privacy.root.SetBoolean("NSPrivacyTracking", false);
+            privacy.root.CreateArray("NSPrivacyTrackingDomains");
+            privacy.root.CreateArray("NSPrivacyCollectedDataTypes");
+            var use = privacy.root.CreateArray("NSPrivacyAccessedAPITypes").AddDict();
+            use.SetString("NSPrivacyAccessedAPIType", Defaults);
+            use.CreateArray("NSPrivacyAccessedAPITypeReasons").AddString(Shared);
+            privacy.WriteToFile(Path.Combine(dir, "PrivacyInfo.xcprivacy"));
+            proj.AddFileToBuild(ext, proj.AddFile(Widget + "/PrivacyInfo.xcprivacy", Widget + "/PrivacyInfo.xcprivacy"));
+
+            string frameworkPrivacy = Path.Combine(path, "UnityFramework/PrivacyInfo.xcprivacy");
+            if (File.Exists(frameworkPrivacy))
+            {
+                var fp = new PlistDocument();
+                fp.ReadFromFile(frameworkPrivacy);
+                var types = fp.root["NSPrivacyAccessedAPITypes"] != null ? fp.root["NSPrivacyAccessedAPITypes"].AsArray() : fp.root.CreateArray("NSPrivacyAccessedAPITypes");
+                PlistElementArray reasons = null;
+                foreach (var t in types.values)
+                    if (t.AsDict()["NSPrivacyAccessedAPIType"].AsString() == Defaults) reasons = t.AsDict()["NSPrivacyAccessedAPITypeReasons"].AsArray();
+                if (reasons == null) { var d = types.AddDict(); d.SetString("NSPrivacyAccessedAPIType", Defaults); reasons = d.CreateArray("NSPrivacyAccessedAPITypeReasons"); }
+                bool has = false;
+                foreach (var r in reasons.values) has |= r.AsString() == Shared;
+                if (!has) reasons.AddString(Shared);
+                fp.WriteToFile(frameworkPrivacy);
+            }
             proj.SetBuildProperty(ext, "DEVELOPMENT_TEAM", team);
             proj.SetBuildProperty(ext, "CODE_SIGN_STYLE", "Automatic");
             proj.SetBuildProperty(ext, "SWIFT_VERSION", "5.0");

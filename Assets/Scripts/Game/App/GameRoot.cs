@@ -464,8 +464,8 @@ namespace LastTide.Game
 
         void OnApplicationPause(bool paused)
         {
+            if (paused) Shorewatch.Post(G.Session);     // the home-screen widget's news; before the save, since reading the trading post can turn its stock over
             if (paused && G.Session != null && SaveSystem.Save(G.Session.State)) CloudSave.Push(G.Session.State, true);
-            if (paused) Shorewatch.Post(G.Session);     // the home-screen widget's news
             // Back after a while: the clocks may have gone forward or back, or the phone crossed a time zone.
             if (!paused) { System.TimeZoneInfo.ClearCachedData(); Session.UtcOffsetSeconds = (int)System.TimeZoneInfo.Local.GetUtcOffset(System.DateTime.Now).TotalSeconds; }
         }

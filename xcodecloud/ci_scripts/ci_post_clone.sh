@@ -28,4 +28,6 @@ PLIST="$HERE/Info.plist"
 # Xcode Cloud stamps its own build number on the archive (the counter is set in App Store Connect > Xcode Cloud >
 # Settings > Build Number, and starts at 200 so it stays clear of the builds made before).
 /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" "$PLIST"
+# The widget's build number must match the app's.
+[ -f "$HERE/TidesWidget/Info.plist" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $CI_BUILD_NUMBER" "$HERE/TidesWidget/Info.plist"
 echo "version $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST") cloud build $CI_BUILD_NUMBER"

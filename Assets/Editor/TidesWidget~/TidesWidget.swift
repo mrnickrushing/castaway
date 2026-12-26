@@ -59,6 +59,8 @@ struct TideProvider: TimelineProvider {
                 let d = Date(timeIntervalSince1970: s.hour0 + Double(h) * 3600)
                 if d > now { dates.append(d) }
             }
+            // Past the forecast's end the widget says so rather than hold the last hour's sky.
+            dates.append(Date(timeIntervalSince1970: s.hour0 + Double(s.sky.count) * 3600))
             for t in [s.bottleAt, s.offersEnd, s.energyFullAt] where t > now.timeIntervalSince1970 {
                 dates.append(Date(timeIntervalSince1970: t))
             }
@@ -91,6 +93,12 @@ func clock(_ date: Date) -> String {
     let f = DateFormatter()
     f.timeStyle = .short
     f.dateStyle = .none
+    return f.string(from: date)
+}
+
+func weekday(_ date: Date) -> String {
+    let f = DateFormatter()
+    f.setLocalizedDateFormatFromTemplate("EEE j:mm")
     return f.string(from: date)
 }
 
@@ -140,7 +148,7 @@ struct TideView: View {
                 Fact(symbol: "envelope.fill", text: bottle ? "A bottle has washed up" : "Next bottle at midnight", tint: bottle ? Paint.gold : Paint.sand)
                 if family != .systemSmall {
                     let restock = Date(timeIntervalSince1970: s.offersEnd)
-                    Fact(symbol: "shippingbox.fill", text: restock > entry.date ? "Trading post restocks \(Calendar.current.isDate(restock, inSameDayAs: entry.date) ? "at " + clock(restock) : "tomorrow")" : "The trading post has new stock",
+                    Fact(symbol: "shippingbox.fill", text: restock > entry.date ? "Trading post restocks \(Calendar.current.isDate(restock, inSameDayAs: entry.date) ? "at " + clock(restock) : weekday(restock))" : "The trading post has new stock",
                          tint: restock > entry.date ? Paint.sand : Paint.gold)
                     let rested = Date(timeIntervalSince1970: s.energyFullAt)
                     Fact(symbol: "bolt.fill", text: rested > entry.date ? "Rested at \(clock(rested))" : "Rested and ready", tint: rested > entry.date ? Paint.sand : Paint.gold)
