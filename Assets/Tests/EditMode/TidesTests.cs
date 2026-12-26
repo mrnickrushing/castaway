@@ -67,6 +67,23 @@ namespace LastTide.Tests
         }
 
         [Test]
+        public void TheWidgetsReportMatchesTheGame()
+        {
+            var g = Settled(); g.ForcedSky = -1;
+            var r = g.Shore();
+            Assert.IsTrue(r.settled);
+            Assert.AreEqual(0, r.bottleAt, "a bottle is waiting now");
+            Assert.AreEqual((int)g.Sky, r.sky[0]);
+            TestGame.Now += 3 * 3600; Assert.AreEqual((int)g.Sky, r.sky[3], "the forecast comes true");
+            g.Harvest("bottle#0", "bottle");
+            r = g.Shore();
+            Assert.Greater(r.bottleAt, (long)TestGame.Now); Assert.LessOrEqual(r.bottleAt, (long)TestGame.Now + 86400);
+            TestGame.Now = r.bottleAt; Assert.IsTrue(g.BottleWaiting, "there at the time the widget says");
+            Assert.Greater(r.offersEnd, r.hour0);
+            Assert.IsFalse(TestGame.New().Shore().settled);
+        }
+
+        [Test]
         public void MoonlitPoolsStandOnlyAtNight()
         {
             var g = Settled();

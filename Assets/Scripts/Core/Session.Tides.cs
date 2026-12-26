@@ -6,6 +6,17 @@ namespace LastTide.Core
 {
     public enum Sky { Fair, Rain, Storm }
 
+    /// <summary>The widget's snapshot (JSON keys are these field names; the Swift side reads the same ones).</summary>
+    [Serializable]
+    public sealed class ShoreReport
+    {
+        public const int Hours = 24;
+        public bool settled;
+        public long hour0, bottleAt, offersEnd, energyFullAt;
+        public int[] sky = new int[Hours];
+        public string tide = "";
+    }
+
     /// <summary>A feat: shown in the journal with its prize, and posted to Game Center / Play Games under the same id.</summary>
     public sealed class FeatDef { public string Id, Name; public int Coins; public Func<Session, bool> Earned; }
 
@@ -153,10 +164,28 @@ namespace LastTide.Core
             get
             {
                 if (ForcedSky >= 0) return (Sky)ForcedSky;
-                if (!Settled) return Sky.Fair;
-                uint r = Tides.Mix((long)Math.Floor(RealNow() / 3600) * 31 + 5) % 100;
-                return r < 62 ? Sky.Fair : r < 88 ? Sky.Rain : Sky.Storm;
+                return Settled ? SkyAt(RealNow()) : Sky.Fair;
             }
+        }
+
+        /// <summary>The sky at a real time (seconds), now or ahead: the forecast is fixed, so the widget can show it.</summary>
+        public static Sky SkyAt(double t)
+        {
+            uint r = Tides.Mix((long)Math.Floor(t / 3600) * 31 + 5) % 100;
+            return r < 62 ? Sky.Fair : r < 88 ? Sky.Rain : Sky.Storm;
+        }
+
+        /// <summary>What the home-screen widget shows (Platform/Shorewatch): the sky for the next day hour by hour and
+        /// when the bottle, the trading post and the castaway's energy come round. Times are real seconds; 0 = now.</summary>
+        public ShoreReport Shore()
+        {
+            double now = RealNow();
+            var r = new ShoreReport { settled = Settled, hour0 = (long)Math.Floor(now / 3600) * 3600, tide = Tide != null ? Tide.Name : "" };
+            for (int h = 0; h < ShoreReport.Hours; h++) r.sky[h] = Settled ? (int)SkyAt(r.hour0 + h * 3600.0) : 0;
+            r.bottleAt = BottleWaiting ? 0 : (long)(Today + 1) * 86400 - UtcOffsetSeconds;
+            r.offersEnd = (long)(now + OffersLeft);
+            r.energyFullAt = State.energy >= World.EnergyMax ? 0 : (long)(now + NextEnergyIn + (World.EnergyMax - Math.Floor(State.energy) - 1) * World.EnergyEvery);
+            return r;
         }
 
         /// <summary>Seconds until the sky turns.</summary>

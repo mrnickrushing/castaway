@@ -4,6 +4,7 @@ using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.Callbacks;
 using UnityEditor.iOS.Xcode;
+using UnityEditor.iOS.Xcode.Extensions;
 using System.IO;
 
 namespace LastTide.EditorTools
@@ -39,6 +40,7 @@ namespace LastTide.EditorTools
             ent.root.CreateArray("com.apple.developer.applesignin").AddString("Default");
             ent.root.SetString("com.apple.developer.ubiquity-kvstore-identifier", team + "." + bundle);
             ent.root.SetBoolean("com.apple.developer.game-center", true);       // Lookout.cs: boards and feats
+            ent.root.CreateArray("com.apple.security.application-groups").AddString(AppGroup);     // the widget reads what the game leaves
             ent.WriteToFile(Path.Combine(path, Entitlements));
 
             var projPath = PBXProject.GetPBXProjectPath(path);
@@ -50,7 +52,50 @@ namespace LastTide.EditorTools
             // Sign in with Apple's native half lives in UnityFramework.
             proj.AddFrameworkToProject(proj.GetUnityFrameworkTargetGuid(), "AuthenticationServices.framework", true);
             proj.AddFrameworkToProject(proj.GetUnityFrameworkTargetGuid(), "GameKit.framework", false);
+            proj.AddFrameworkToProject(proj.GetUnityFrameworkTargetGuid(), "WidgetKit.framework", true);   // LastTideShorewatch.swift
+            AddWidget(proj, main, path, team, bundle);
             proj.WriteToFile(projPath);
+        }
+
+        public const string AppGroup = "group.com.rushingtech.lasttide";
+        const string Widget = "TidesWidget";
+
+        /// <summary>The home-screen widget (Editor/TidesWidget~/TidesWidget.swift): its own target, embedded in the app,
+        /// sharing the app group. Its version numbers must match the app's or the store refuses the upload.</summary>
+        static void AddWidget(PBXProject proj, string main, string path, string team, string bundle)
+        {
+            string dir = Path.Combine(path, Widget);
+            Directory.CreateDirectory(dir);
+            File.Copy(Path.Combine(UnityEngine.Application.dataPath, "Editor/TidesWidget~/TidesWidget.swift"), Path.Combine(dir, "TidesWidget.swift"), true);
+
+            var info = new PlistDocument();
+            info.root.SetString("CFBundleDevelopmentRegion", "en");
+            info.root.SetString("CFBundleDisplayName", "Last Tide");
+            info.root.SetString("CFBundleExecutable", "$(EXECUTABLE_NAME)");
+            info.root.SetString("CFBundleIdentifier", "$(PRODUCT_BUNDLE_IDENTIFIER)");
+            info.root.SetString("CFBundleInfoDictionaryVersion", "6.0");
+            info.root.SetString("CFBundleName", "$(PRODUCT_NAME)");
+            info.root.SetString("CFBundlePackageType", "XPC!");
+            info.root.SetString("CFBundleShortVersionString", PlayerSettings.bundleVersion);
+            info.root.SetString("CFBundleVersion", PlayerSettings.iOS.buildNumber);
+            info.root.CreateDict("NSExtension").SetString("NSExtensionPointIdentifier", "com.apple.widgetkit-extension");
+            info.WriteToFile(Path.Combine(dir, "Info.plist"));
+
+            var ent = new PlistDocument();
+            ent.root.CreateArray("com.apple.security.application-groups").AddString(AppGroup);
+            ent.WriteToFile(Path.Combine(dir, Widget + ".entitlements"));
+
+            string ext = proj.AddAppExtension(main, Widget, bundle + ".tides", Widget + "/Info.plist");
+            proj.AddFileToBuild(ext, proj.AddFile(Widget + "/TidesWidget.swift", Widget + "/TidesWidget.swift"));
+            proj.AddFile(Widget + "/" + Widget + ".entitlements", Widget + "/" + Widget + ".entitlements");
+            proj.SetBuildProperty(ext, "CODE_SIGN_ENTITLEMENTS", Widget + "/" + Widget + ".entitlements");
+            proj.SetBuildProperty(ext, "DEVELOPMENT_TEAM", team);
+            proj.SetBuildProperty(ext, "CODE_SIGN_STYLE", "Automatic");
+            proj.SetBuildProperty(ext, "SWIFT_VERSION", "5.0");
+            proj.SetBuildProperty(ext, "IPHONEOS_DEPLOYMENT_TARGET", "15.0");
+            proj.SetBuildProperty(ext, "TARGETED_DEVICE_FAMILY", "1,2");
+            proj.SetBuildProperty(ext, "GENERATE_INFOPLIST_FILE", "NO");
+            proj.SetBuildProperty(ext, "LD_RUNPATH_SEARCH_PATHS", "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks");
         }
     }
 }
