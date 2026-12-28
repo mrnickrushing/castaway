@@ -49,7 +49,7 @@ namespace LastTide.Game
                 }
                 float d = Vector3.Distance(sp.Pos, transform.position);
                 if (d < bd) { bd = d; best = sp; }
-                if (goal.HasValue && d < 20f && sp.Pos == goal.Value) wanted = sp;
+                if (goal.HasValue && d < 32f && sp.Pos == goal.Value) wanted = sp;
             }
             if (wanted != null && bd > 3f) best = wanted;
             _walkTo = best;

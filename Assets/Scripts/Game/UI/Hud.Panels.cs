@@ -216,6 +216,7 @@ namespace LastTide.Game
 
         public void CloseStation(string id)
         {
+            if (_justBuilt == id) _justBuilt = null;
             if (Equals(_dismissed, id)) _dismissed = null;
             if (_station != id) return;
             _station = null;
@@ -277,7 +278,12 @@ namespace LastTide.Game
         object _dismissed;
 
         /// <summary>The hand button beside something whose panel was closed: it may open again.</summary>
-        public bool Reopen() { if (_dismissed == null) return false; _dismissed = null; return true; }
+        public bool Reopen() { if (_dismissed == null || Equals(_dismissed, _justBuilt)) return false; _dismissed = null; return true; }
+
+        /// <summary>A station that has just been finished under the castaway's hands: its panel doesn't jump up (a cooking page
+        /// with nothing to cook was the campfire's reward), and the hand button goes on to the guide's next job.</summary>
+        public void JustBuilt(string id) { _dismissed = _justBuilt = id; }
+        string _justBuilt;
 
         void CloseAll()
         {
