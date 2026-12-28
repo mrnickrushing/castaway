@@ -32,10 +32,12 @@ namespace LastTide.Game
         /// <summary>The weapon button: swing now (at the locked or nearest enemy).</summary>
         public void Attack() { _attackPressed = true; }
 
-        /// <summary>The hand button: walk to the nearest thing to work on and get to it.</summary>
+        /// <summary>The hand button: walk to what the guide asks for when it's in sight, else to the nearest thing to work on
+        /// (always to that one when it's right here), and get to it.</summary>
         public void Interact()
         {
-            Spot best = null; float bd = 12f;
+            Spot best = null, wanted = null; float bd = 12f;
+            var goal = GuideArrow.GoalPosition(transform.position);
             foreach (var sp in Spot.All)
             {
                 if (!sp.Active || sp.Blocked || !sp.Reachable) continue;
@@ -47,7 +49,9 @@ namespace LastTide.Game
                 }
                 float d = Vector3.Distance(sp.Pos, transform.position);
                 if (d < bd) { bd = d; best = sp; }
+                if (goal.HasValue && d < 32f && sp.Pos == goal.Value) wanted = sp;
             }
+            if (wanted != null && bd > 3f) best = wanted;
             _walkTo = best;
             _walkStuck = 0;
             if (best == null && Hud.Instance != null) Hud.Instance.Toast("Nothing to do nearby");
@@ -102,7 +106,7 @@ namespace LastTide.Game
 #if UNITY_EDITOR
             if (BotStick.HasValue) input = BotStick.Value; // PlayBot (editor playtests)
 #endif
-            // A card over the world (story, tutorial NEXT, the trip card, passing out) holds the castaway still: no
+            // A card over the world (story, the send-off card, the trip card, passing out) holds the castaway still: no
             // walking, no work in a ring and no swings at enemies, which are frozen meanwhile.
             bool frozen = Hud.Instance != null && Hud.Instance.Blocking;
             if (frozen) { input = Vector2.zero; _walkTo = null; }
@@ -156,7 +160,10 @@ namespace LastTide.Game
                     _struck = true;
                     if (_target != null && Flat(_target.transform.position - pos) < AttackRange + 0.4f)
                     {
-                        _target.Hit(s.AttackDamage(), pos, s.WeaponId);
+                        bool counter = Time.time < _counterUntil;
+                        _counterUntil = 0;
+                        if (counter) Hud.Instance.Pop(_target.transform.position + Vector3.up * 2.3f, "COUNTER!", new Color(1f, 0.82f, 0.3f));
+                        _target.Hit(Mathf.RoundToInt(s.AttackDamage() * (counter ? 1.5f : 1f)), pos, s.WeaponId);
                         s.Swung();
                     }
                 }
@@ -200,6 +207,10 @@ namespace LastTide.Game
 
             if (_hurt > 0) _hurt -= dt;
         }
+
+        /// <summary>A blow was dodged: the next hit within a moment lands half as hard again, so stepping back pays.</summary>
+        public void Dodged() { _counterUntil = Time.time + 1.6f; }
+        float _counterUntil;
 
         void Face(Vector3 target, float dt)
         {

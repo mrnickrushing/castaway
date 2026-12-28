@@ -46,9 +46,7 @@ namespace LastTide.Core
         public static readonly Dictionary<string, SceneDef> Scenes = new Dictionary<string, SceneDef>
         {
             { "hatchet", new SceneDef { Id = "intro", Movie = "wreck", Title = "Washed Ashore", Lines = new[] {
-                new StoryLine(Tale, "Red Jack's raiders chased the merchant brig Gull into a storm, and the reef did the rest.", "wreck"),
-                new StoryLine(Tale, "You wake on warm sand. The Gull lies broken in the shallows. No one answers when you call.", "wake"),
-                new StoryLine(You, "Fire, water, shelter. One thing at a time. First, the hatchet from the bosun's locker.", "wake"),
+                new StoryLine(You, "Warm sand. The Gull is lying broken in the shallows, and no one answers when I call. First, the hatchet from the wreck.", "wake"),
             } } },
             { "fiber", new SceneDef { Id = "fire", Movie = "firstnight", Title = "First Night", Lines = new[] {
                 new StoryLine(You, "A fire. The first thing that's gone right since the storm.", "home"),

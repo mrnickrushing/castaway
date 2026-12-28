@@ -216,6 +216,7 @@ namespace LastTide.Game
 
         public void CloseStation(string id)
         {
+            if (_justBuilt == id) _justBuilt = null;
             if (Equals(_dismissed, id)) _dismissed = null;
             if (_station != id) return;
             _station = null;
@@ -277,7 +278,12 @@ namespace LastTide.Game
         object _dismissed;
 
         /// <summary>The hand button beside something whose panel was closed: it may open again.</summary>
-        public bool Reopen() { if (_dismissed == null) return false; _dismissed = null; return true; }
+        public bool Reopen() { if (_dismissed == null || Equals(_dismissed, _justBuilt)) return false; _dismissed = null; return true; }
+
+        /// <summary>A station that has just been finished under the castaway's hands: its panel doesn't jump up (a cooking page
+        /// with nothing to cook was the campfire's reward), and the hand button goes on to the guide's next job.</summary>
+        public void JustBuilt(string id) { _dismissed = _justBuilt = id; }
+        string _justBuilt;
 
         void CloseAll()
         {
@@ -623,7 +629,7 @@ namespace LastTide.Game
             for (int i = 0; i < rec.Inputs.Length; i++)
             {
                 var c = rec.Inputs[i];
-                int have = s.Count(c.id), need = c.n * _qty;
+                int have = s.CountAll(c.id), need = c.n * _qty;
                 var slot = UIKit.Slot("In", area).rectTransform;
                 slot.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, -i * 150), new Vector2(140, 140));
                 UIKit.ItemIcon(slot, c.id, 110);
@@ -664,7 +670,7 @@ namespace LastTide.Game
                 int max = s.MaxCraft(_recipe);
                 var minus = UIKit.Button("Minus", area, "-", new Color(0.33f, 0.35f, 0.33f), () => { _qty = Mathf.Max(1, _qty - 1); _dirty = true; }, 50);
                 ((RectTransform)minus.transform).Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(40, 10), new Vector2(84, 74));
-                bool afford = s.Short(Content.Recipes[_recipe].Inputs) == null;
+                bool afford = s.Short(Content.Recipes[_recipe].Inputs, 1, true) == null;
                 var q = UIKit.Label("Qty", area, afford ? "Quantity: " + _qty + "/" + max : "Quantity: 1", 30, new Color(0.4f, 0.9f, 0.85f), TextAnchor.MiddleCenter, false);
                 q.rectTransform.Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(130, 10), new Vector2(240, 74));
                 var plus = UIKit.Button("Plus", area, "+", new Color(0.15f, 0.55f, 0.5f), () => { _qty = Mathf.Min(max, _qty + 1); _dirty = true; }, 50);

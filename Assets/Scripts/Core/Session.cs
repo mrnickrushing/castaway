@@ -28,7 +28,7 @@ namespace LastTide.Core
             { "snake", new EnemyDef { Id = "snake", Name = "Island Viper", Health = 30, Damage = 11, Speed = 4.8f, AttackEvery = 1.0f, Aggro = 7f, Windup = 0.35f, Xp = 9,
                 Drops = new[] { Content.I("raw_meat", 1) } } },
             { "skeleton", new EnemyDef { Id = "skeleton", Name = "Drowned Smuggler", Health = 110, Damage = 11, Speed = 3.6f, AttackEvery = 1.25f, Aggro = 10f, Windup = 0.5f, Xp = 26,
-                Drops = new[] { Content.I("gunpowder", 1), Content.I("doubloon", 3) } } },
+                Drops = new[] { Content.I("gunpowder", 2), Content.I("doubloon", 3) } } },
             { "redjack", new EnemyDef { Id = "redjack", Name = "Red Jack", Health = 440, Damage = 14, Speed = 4.4f, AttackEvery = 1.3f, Aggro = 14f, Windup = 0.6f, Xp = 300,
                 Drops = new[] { Content.I("doubloon", 120), Content.I("cutlass", 1), Content.I("pirate_coat", 1) } } },
             { "pirate", new EnemyDef { Id = "pirate", Name = "Red Jack's Raider", Health = 130, Damage = 11, Speed = 4.6f, AttackEvery = 1.2f, Aggro = 11f, Windup = 0.45f, Xp = 30,
@@ -92,6 +92,7 @@ namespace LastTide.Core
             if (dt <= 0) return;
             State.time += dt;
             UpdateEnergy();
+            WhileAway();
             // Once a second: a step finished by an item that arrived some other way (a crate, a reward, a purchase).
             _questCheck -= dt;
             if (_questCheck <= 0) { _questCheck = 1; if (State.waiting.Count > 0) DeliverWaiting(); CheckQuests(); }
@@ -191,7 +192,7 @@ namespace LastTide.Core
             if (d.Needs == ToolUse.Mine && ToolFor(ToolUse.Mine) < 0) return "Needs a pickaxe" + ToolHint(ToolUse.Mine);
             if (d.ThirstPerHit > 0) return State.thirst >= 99.5f ? "Not thirsty" : null;
             if (d.Needs == ToolUse.Fish && ToolFor(ToolUse.Fish) < 0) return "Needs a fishing rod" + ToolHint(ToolUse.Fish);
-            foreach (var y in d.Yield) if (y.id != "doubloon" && Inventory.Room(State.backpack, y.id) <= 0) return "Backpack full";
+            foreach (var y in d.Yield) if (y.id != "doubloon" && Inventory.Room(State.backpack, y.id) <= 0 && !(AtHome && Storages.Any(st => Inventory.Room(st, y.id) > 0))) return "Backpack full";
             return null;
         }
 
@@ -245,9 +246,17 @@ namespace LastTide.Core
         public int Give(string id, int n)
         {
             int got = Put(id, n);
-            if (got < n) Toast?.Invoke("Backpack full");
-            return got;
+            if (got == n) { _toldFull = false; return got; }
+            // At home the rest goes into the sea chest and the boxes; the player hears about a full backpack once, not at every swing.
+            int stored = 0;
+            if (AtHome) foreach (var st in Storages) if (got + stored < n) stored += Inventory.Add(st, id, n - got - stored);
+            if (stored > 0) { TripGained(id, stored); Gained?.Invoke(id, stored); MarkFound(id); }
+            if (!_toldFull || got + stored < n && stored > 0) Toast?.Invoke(got + stored < n ? "Backpack full" : "Backpack full: the rest goes into the sea chest");
+            _toldFull = true;
+            return got + stored;
         }
+
+        bool _toldFull;
 
         static bool NeedsNoRoom(string id) { return id == "doubloon" || id.StartsWith("pet_"); }
 
@@ -362,11 +371,13 @@ namespace LastTide.Core
         public bool CanDeliver(string id)
         {
             if (IsBuilt(id)) return false;
-            foreach (var r in Remaining(id)) if (Has(r.id)) return true;
+            var left = Remaining(id);
+            if (left.Count == 0) return true;   // paid for under an older, higher price: only the last touch is missing
+            foreach (var r in left) if (CountAll(r.id) > 0) return true;
             return false;
         }
 
-        /// <summary>Feeds up to <paramref name="max"/> items from the backpack into the blueprint. Returns what went in.</summary>
+        /// <summary>Feeds up to <paramref name="max"/> items from the backpack (then the camp's storage) into the blueprint. Returns what went in.</summary>
         public int Deliver(string id, int max)
         {
             if (IsBuilt(id)) return 0;
@@ -377,6 +388,7 @@ namespace LastTide.Core
             {
                 if (moved >= max) break;
                 int k = Inventory.Remove(State.backpack, r.id, Math.Min(r.n, max - moved));
+                if (AtHome) foreach (var st in Storages) if (k < Math.Min(r.n, max - moved)) k += Inventory.Remove(st, r.id, Math.Min(r.n, max - moved) - k);
                 if (k <= 0) continue;
                 moved += k;
                 bool found = false;
@@ -384,7 +396,8 @@ namespace LastTide.Core
                     if (b.delivered[i].id == r.id) { b.delivered[i] = new ItemCount(r.id, b.delivered[i].n + k); found = true; }
                 if (!found) b.delivered.Add(new ItemCount(r.id, k));
             }
-            if (moved > 0 && Remaining(id).Count == 0)
+            bool done = Remaining(id).Count == 0;
+            if (done)
             {
                 b.done = true;
                 b.delivered.Clear();
@@ -393,7 +406,7 @@ namespace LastTide.Core
                 AddXp(20);
                 BuildFinished?.Invoke(id);
             }
-            if (moved > 0) { Changed?.Invoke(); CheckQuests(); }
+            if (moved > 0 || done) { Changed?.Invoke(); CheckQuests(); }
             return moved;
         }
 

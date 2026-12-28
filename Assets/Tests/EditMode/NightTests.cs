@@ -9,7 +9,7 @@ namespace LastTide.Tests
         [Test]
         public void DaysTurnToNight()
         {
-            var g = new Session(GameState.New());
+            var g = new Session(new GameState());
             Assert.IsFalse(g.IsNight);
             g.State.time = Session.DayLength * 0.85;
             Assert.IsTrue(g.IsNight);
@@ -18,15 +18,15 @@ namespace LastTide.Tests
         }
 
         [Test]
-        public void TheShopsWaitUntilTheShelterStandsAndANightHasPassed()
+        public void OlderSavesKeepTheirShops()
         {
-            var g = new Session(GameState.New());
+            var g = new Session(new GameState());
             Assert.IsFalse(g.Settled);
             g.State.time = Session.DayLength * 1.2;
             Assert.IsFalse(g.Settled, "a night alone isn't enough: no roof yet");
             g.State.builds.Add(new BuildState { id = "shelter", done = true });
             Assert.IsTrue(g.Settled);
-            var old = new Session(GameState.New());
+            var old = new Session(new GameState());
             old.State.level = 3;
             Assert.IsTrue(old.Settled, "saves from before this rule keep everything");
         }

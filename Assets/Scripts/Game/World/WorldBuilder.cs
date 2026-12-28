@@ -193,6 +193,15 @@ namespace LastTide.Game
             // uses move nothing else on the island. The session says when it's there.
             var bottleAt = Find(q => { float d = Vector3.Distance(q, Island.Start); return d > 6 && d < 16 && Island.Distance01(q.x, q.z) > 0.82f; }, 4f, Island.Start + new Vector3(7.5f, 0, -6f));
             NodeSpot.Create(nodes, "bottle", "bottle#0", Island.Ground(bottleAt), Models.Bottle(), 1.5f, 0);
+            // Two piles of stones on the way from the beach to the camp: the nearest used to be 32 m off, and a third of the
+            // players who got this far stopped looking.
+            for (int i = 0; i < 2; i++)
+            {
+                var mid = Vector3.Lerp(Island.Start, Island.Camp, 0.35f + 0.25f * i);
+                var at = Find(q => Vector3.Distance(q, mid) < 9 && !Near(q, 2.5f), 3f, mid);
+                NodeSpot.Create(nodes, "stones", "stones#way" + i, Island.Ground(at), Models.Stones(20 + i), 1.6f, 0);
+                Take(at, 3f);
+            }
         }
 
         static void Count(string kind, int n, Transform parent, System.Func<Vector3, bool> ok, float space, System.Func<string, int, MeshBuilder> model, float ring, float obstacle)
@@ -919,6 +928,8 @@ namespace LastTide.Game
         static Vector3? FindTarget(Vector3 from)
         {
             var q = G.Session.CurrentQuest;
+            var aside = G.Session.Aside();
+            if (aside != null) return aside.Kind != null ? Nearest(aside.Kind, from) : null;
             if (q.PointNode == "boar" || q.PointNode == "skeleton" || q.PointNode == "redjack")
             {
                 Enemy b = null; float eb = 400;
@@ -946,7 +957,7 @@ namespace LastTide.Game
             {
                 var r = Content.Recipes[q.Craft];
                 var shortOf = new List<ItemCount>();
-                foreach (var c in r.Inputs) if (G.Session.Count(c.id) < c.n) shortOf.Add(new ItemCount(c.id, c.n - G.Session.Count(c.id)));
+                foreach (var c in r.Inputs) if (G.Session.CountAll(c.id) < c.n) shortOf.Add(new ItemCount(c.id, c.n - G.Session.CountAll(c.id)));
                 if (shortOf.Count > 0) return SourceFor(shortOf, from);
                 if (r.Station == "hand") return null;
                 foreach (var sp in Spot.All) if (sp.Kind == r.Station && sp.Active) return sp.Pos;
@@ -954,6 +965,7 @@ namespace LastTide.Game
             }
             string kind = q.PointBuild ?? q.PointNode;
             if (kind == null) return null;
+            if (q.Id == "map" && G.Session.State.location == "grove") kind = "plan";
             // A blueprint short of materials the backpack doesn't hold: point at where to get them instead.
             var s0 = G.Session;
             if (q.PointBuild != null && Content.Builds.ContainsKey(kind) && !s0.Built(kind) && !s0.CanDeliver(kind))
@@ -961,6 +973,11 @@ namespace LastTide.Game
                 var source = SourceFor(s0.Remaining(kind), from);
                 if (source.HasValue) return source;
             }
+            return Nearest(kind, from);
+        }
+
+        static Vector3? Nearest(string kind, Vector3 from)
+        {
             Spot best = null;
             float bd = float.MaxValue;
             foreach (var s in Spot.All)

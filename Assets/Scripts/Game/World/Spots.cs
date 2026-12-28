@@ -466,7 +466,7 @@ namespace LastTide.Game
             get
             {
                 if (IsBuilt) return null;
-                return string.Join("   ", G.Session.Remaining(Id).Select(r => Content.NameOf(r.id) + " " + G.Session.Count(r.id) + "/" + r.n));
+                return string.Join("   ", G.Session.Remaining(Id).Select(r => Content.NameOf(r.id) + " " + G.Session.CountAll(r.id) + "/" + r.n));
             }
         }
 
@@ -480,6 +480,7 @@ namespace LastTide.Game
                 {
                     _tick = 0.09f;
                     if (G.Session.Deliver(Id, 1) > 0) Sfx.Play("deliver", Pos, 0.5f);
+                    if (IsBuilt && Id != "radio") Hud.Instance.JustBuilt(Id);   // the radio is what comes next: it opens
                 }
                 return Act.Build;
             }

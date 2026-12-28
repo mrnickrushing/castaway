@@ -56,7 +56,7 @@ namespace LastTide.Game
         /// <summary>A new game opens on the wreck, the beach and the hills seen from the water, and every landfall on that
         /// island's landmark against the sky, then the view glides in to the castaway: the usual camera only looks down, so
         /// all arrivals were the same raft on the same sand. Moving the stick hurries it.</summary>
-        public void Opening() { if (!Opened) { Opened = true; Vista(Island.Wreck + new Vector3(-30f, 9f, -30f), Island.Wreck + new Vector3(-9f, 7f, 14f)); } }
+        public void Opening() { if (!Opened) { Opened = true; Vista(Island.Wreck + new Vector3(-30f, 9f, -30f), Island.Wreck + new Vector3(-9f, 7f, 14f), 1.4f, 1.6f); } }
         public bool Opened { get; private set; }
         /// <summary>The arrival shot has the screen to itself.</summary>
         public bool OnVista { get { return _vista > 0; } }
@@ -73,11 +73,14 @@ namespace LastTide.Game
             bool tall = Island.Biome == Biome.Lighthouse;
             var at = mark + (tall ? new Vector3(-13f, 0, -30f) : Island.Biome == Biome.Pier ? new Vector3(-20f, 0, -5f) : new Vector3(-9f, 0, -21f));
             at.y = Mathf.Max(Island.Height(at.x, at.z), mark.y) + (tall ? 5f : 7f);
-            Vista(at, mark + Vector3.up * (tall ? 8f : 3.5f));
+            Vista(at, mark + Vector3.up * (tall ? 8f : 3.5f), 2f, 2f);
         }
 
-        void Vista(Vector3 at, Vector3 look)
+        float _hold, _glide;
+
+        void Vista(Vector3 at, Vector3 look, float hold, float glide)
         {
+            _hold = hold; _glide = glide;
             if (_vistaRun != null) StopCoroutine(_vistaRun);
             _vistaAt = at; _vistaLook = look; _vista = 1; _drift = 0;
             _vistaRun = StartCoroutine(VistaRun());
@@ -89,8 +92,8 @@ namespace LastTide.Game
         System.Collections.IEnumerator VistaRun()
         {
             while (Covered) yield return null;
-            for (float t = 0; t < 3f && !Hurry();) { if (!Covered) { t += Time.unscaledDeltaTime; _drift += Time.unscaledDeltaTime; } yield return null; }
-            for (float t = 0; t < 1; t += Time.unscaledDeltaTime / (Hurry() ? 0.7f : 2.6f)) { _drift += Time.unscaledDeltaTime; _vista = 1 - Mathf.SmoothStep(0, 1, t); yield return null; }
+            for (float t = 0; t < _hold && !Hurry();) { if (!Covered) { t += Time.unscaledDeltaTime; _drift += Time.unscaledDeltaTime; } yield return null; }
+            for (float t = 0; t < 1; t += Time.unscaledDeltaTime / (Hurry() ? 0.7f : _glide)) { _drift += Time.unscaledDeltaTime; _vista = 1 - Mathf.SmoothStep(0, 1, t); yield return null; }
             _vista = 0; _vistaRun = null;
         }
 
