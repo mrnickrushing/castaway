@@ -40,6 +40,7 @@ namespace LastTide.Game
             {
                 int k = i;
                 var b = UIKit.Button("Tab", _help, tabs[i], new Color(1, 1, 1, 0.1f), () => { _helpTab = k; RefreshHelp(); }, 34);
+                _helpTabs[i] = b.GetComponent<Image>();
                 ((RectTransform)b.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2((i - 1) * 380, -40), new Vector2(360, 84));
             }
             // Phones get the full width of their wide screen and a page that scrolls, so the type can be large.
@@ -55,15 +56,17 @@ namespace LastTide.Game
             RefreshHelp();
         }
 
+        readonly Image[] _helpTabs = new Image[3];
+
         void RefreshHelp()
         {
             _help.gameObject.SetActive(_helpOpen);
             if (!_helpOpen) return;
             for (int i = 0; i < 3; i++)
             {
-                var tab = _help.GetChild(i + 1).GetComponent<Image>();
-                tab.color = i == _helpTab ? new Color(0.8f, 0.62f, 0.12f) : new Color(1, 1, 1, 0.1f);
+                _helpTabs[i].color = i == _helpTab ? new Color(0.8f, 0.62f, 0.12f) : new Color(1, 1, 1, 0.1f);
             }
+            if (!UIKit.Phone) _helpBody.sizeDelta = new Vector2(1600, _root.rect.height - 210);   // an iPad's canvas is a third taller
             Clear(_helpBody);
             _helpIn = UIKit.Scroller(_helpBody); // pages that fit don't move; Settings with all its rows scrolls on an iPad too
             if (_helpTab == 0) HelpHowTo();

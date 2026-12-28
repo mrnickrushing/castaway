@@ -144,7 +144,7 @@ namespace LastTide.Game
 
             // The reward track.
             var track = UIKit.Card("Track", _seasonBody, Color.white).rectTransform;
-            track.anchorMin = new Vector2(0, 0); track.anchorMax = new Vector2(1, 1); track.offsetMin = new Vector2(0, 120); track.offsetMax = new Vector2(0, -320);
+            track.anchorMin = new Vector2(0, 0); track.anchorMax = new Vector2(1, 1); track.offsetMin = new Vector2(0, 156); track.offsetMax = new Vector2(0, -320);
             var view = UIKit.Rect("View", track); view.Fill(16);
             view.gameObject.AddComponent<RectMask2D>();
             var content = UIKit.Rect("Content", view);
