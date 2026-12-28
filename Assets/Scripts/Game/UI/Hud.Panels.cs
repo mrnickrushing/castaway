@@ -340,7 +340,7 @@ namespace LastTide.Game
                 if (w != null) UIKit.ItemIcon(holder, w, 120);
                 else { var f = UIKit.Label("Fists", holder, "FISTS", 28, UIKit.Sand, TextAnchor.MiddleCenter); f.rectTransform.Fill(); }
             }
-            _buildButton.gameObject.SetActive(s.AtHome && QuestPast("shelter"));
+            _buildButton.gameObject.SetActive(s.AtHome && (_returning || QuestPast("shelter")));
             int claim = s.Claimable;
             _pathBadge.transform.parent.gameObject.SetActive(claim > 0);
             _pathBadge.text = claim > 9 ? "9+" : claim.ToString();

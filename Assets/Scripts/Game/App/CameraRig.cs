@@ -83,13 +83,19 @@ namespace LastTide.Game
             _vistaRun = StartCoroutine(VistaRun());
         }
 
+        /// <summary>The map switches the camera off, which ends the arrival shot with it: never leave it half shown (the HUD waits for it).</summary>
+        void OnDisable() { _vista = 0; _vistaRun = null; }
+
         System.Collections.IEnumerator VistaRun()
         {
-            while (LoadingScreen.Active) yield return null;
-            for (float t = 0; t < 3f && !Hurry(); t += Time.unscaledDeltaTime) { _drift += Time.unscaledDeltaTime; yield return null; }
+            while (Covered) yield return null;
+            for (float t = 0; t < 3f && !Hurry();) { if (!Covered) { t += Time.unscaledDeltaTime; _drift += Time.unscaledDeltaTime; } yield return null; }
             for (float t = 0; t < 1; t += Time.unscaledDeltaTime / (Hurry() ? 0.7f : 2.6f)) { _drift += Time.unscaledDeltaTime; _vista = 1 - Mathf.SmoothStep(0, 1, t); yield return null; }
             _vista = 0; _vistaRun = null;
         }
+
+        /// <summary>A loading picture, a movie or a story scene is in front of the arrival shot: it waits its turn.</summary>
+        static bool Covered { get { return LoadingScreen.Active || Cinema.Playing || (Hud.Instance != null && Hud.Instance.StoryPlaying); } }
 
         static bool Hurry() { return Player.Instance != null && Player.Instance.Velocity.sqrMagnitude > 0.5f; }
 

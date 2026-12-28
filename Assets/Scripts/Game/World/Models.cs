@@ -1088,7 +1088,7 @@ namespace LastTide.Game
             Stake(t, new Vector3(fp.x, fy - 0.2f, fp.z), new Vector3(fp.x, fy + 6.2f, fp.z), 1.5f);
             var flag = Cloth(t, BlackCloth, SailMesh(1.6f, 1.0f, 0f, 0.001f, new Vector4(0.1f, 0.1f, 0.5f, 0.4f), flat: true));
             flag.transform.localPosition = new Vector3(fp.x + 0.82f, fy + 5.6f, fp.z);
-            flag.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            flag.transform.localRotation = Quaternion.Euler(20, 0, 0);
             flag.GetComponent<MeshRenderer>().receiveShadows = true;
             // A palisade around the back of the camp: nine panels of straight logs stood shoulder to shoulder, each
             // held by a rail across its inside face.

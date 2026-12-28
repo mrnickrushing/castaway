@@ -23,22 +23,28 @@ namespace LastTide.Game
         /// <summary>Shows a field button from the moment it has a use.</summary>
         void When(Component c, System.Func<bool> use) { if (c == null) return; _when.Add((c.gameObject, use)); c.gameObject.SetActive(use()); }
 
+        /// <summary>This game was already under way when it was opened: nothing is held back from someone who had it all before.</summary>
+        bool _returning;
+
         void PaceButtons()
         {
+            _returning = G.Session.Settled;
             RectTransform B(string name) { return _islandUi.Find(name) as RectTransform; }
-            bool Fight() { return QuestPast("workbench") || QuestIs("spear") && G.Session.WeaponId != null || (Player.Instance != null && Enemy.Nearest(Player.Instance.transform.position, 12f) != null); }
-            When(_handBtn, () => QuestPast("hatchet"));
-            When(B("BAG"), () => QuestPast("hatchet"));
-            When(_mini, () => QuestPast("campfire"));
-            When(B("Help"), () => QuestPast("campfire"));
-            When(B("CRAFT"), () => QuestPast("fiber"));
+            // Away from home the guide is behind them, whatever its step: everything the field needs is there.
+            bool Past(string step) { return _returning || !G.Session.AtHome || QuestPast(step); }
+            bool Fight() { return Past("workbench") || QuestIs("spear") && G.Session.WeaponId != null || (Player.Instance != null && Enemy.Nearest(Player.Instance.transform.position, 12f) != null); }
+            When(_handBtn, () => Past("hatchet"));
+            When(B("BAG"), () => Past("hatchet") || G.Session.State.backpack.Exists(x => !x.Empty));
+            When(_mini, () => Past("campfire"));
+            When(B("Help"), () => Past("campfire"));
+            When(B("CRAFT"), () => Past("fiber"));
             When(_weaponSlot, Fight);
             When(_autoBtn, Fight);
-            When(_targetBtn, () => QuestPast("hunt"));
-            When(_sneakBtn, () => QuestPast("hunt"));
-            When(B("PATH"), () => QuestPast("cook"));
-            When(B("MAP"), () => QuestPast("rain"));
-            When(B("Coins"), () => QuestPast("cook") || G.Session.State.coins > 0);
+            When(_targetBtn, () => Past("hunt"));
+            When(_sneakBtn, () => Past("hunt"));
+            When(B("PATH"), () => Past("shelter"));
+            When(B("MAP"), () => Past("rain"));
+            When(B("Coins"), () => Past("cook") || G.Session.State.coins > 0);
         }
 
         CanvasGroup _place; Text _placeName;
@@ -46,7 +52,7 @@ namespace LastTide.Game
         /// <summary>The island's name across the arrival shot, gone as the view settles on the castaway.</summary>
         void PlaceName(float shown)
         {
-            if (shown <= 0 || LoadingScreen.Active) { if (_place != null) _place.alpha = 0; return; }
+            if (shown <= 0 || LoadingScreen.Active || StoryPlaying || Cinema.Playing) { if (_place != null) _place.alpha = 0; return; }
             if (_place == null)
             {
                 var r = UIKit.Rect("Place name", _root).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 90), new Vector2(1500, 170));
@@ -88,8 +94,9 @@ namespace LastTide.Game
             bool opening = CameraRig.Instance != null && CameraRig.Instance.OnVista;
             PlaceName(opening ? CameraRig.Instance.VistaShown : 0);
             _stickBase.localScale = opening ? Vector3.zero : Vector3.one;
+            _field.blocksRaycasts = !opening;
             _field.alpha = opening ? 0 : Mathf.MoveTowards(_field.alpha, 1, Time.unscaledDeltaTime * 2);
-            bool now = G.Session.Settled && QuestPast("cook");
+            bool now = _returning || G.Session.Settled && QuestPast("cook");
             int v = now ? 1 : 0;
             if (v == _settled) return;
             if (_settled == 0 && now) Toast("Camp is settled: the season pass and the trading post are open (top right)");

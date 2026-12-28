@@ -139,7 +139,7 @@ namespace LastTide.Game
         bool TutorialWaits(Tut step)
         {
             if (StoryPlaying || Cinema.Playing || LoadingScreen.Active || _passOut > 0 || MapOpen || Player.Instance == null) return true;
-            if (step == Tut.Move && G.Session.State.quest == 0 && CameraRig.Instance != null) { CameraRig.Instance.Opening(); if (CameraRig.Instance.OnVista) return true; }
+            if (step == Tut.Move && G.Session.State.quest == 0 && G.Session.AtHome && CameraRig.Instance != null) { CameraRig.Instance.Opening(); if (CameraRig.Instance.OnVista) return true; }
             if (_trip != null || _plan != null || _confirm != null || _rewardCard.gameObject.activeSelf) return true;
             if (_radioOpen || _offersOpen || _shopOpen || _helpOpen || _pathOpen || _journalOpen || _seasonOpen || _building || InvOpen) return true;
             if (_bpOpen && step != Tut.Craft) return true;

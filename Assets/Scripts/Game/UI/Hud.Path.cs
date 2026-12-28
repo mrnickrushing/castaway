@@ -32,6 +32,8 @@ namespace LastTide.Game
             _path.gameObject.SetActive(false);
         }
 
+        static bool RewardDue(Quest q) { var s = G.Session; return !s.Claimed(q) || (s.Ultra && !s.ClaimedUltra(q)); }
+
         public void OpenPath()
         {
             _pathOpen = true;
@@ -39,7 +41,7 @@ namespace LastTide.Game
             var s = G.Session;
             // Open on the earliest chapter with something to claim, else the current one.
             int first = -1;
-            for (int i = 0; i < s.State.quest && first < 0; i++) if (!s.Claimed(Quests.All[i]) || (s.Ultra && !s.ClaimedUltra(Quests.All[i]))) first = i;
+            for (int i = 0; i < s.State.quest && first < 0; i++) if (RewardDue(Quests.All[i])) first = i;
             _pathChapter = Story.Chapters.IndexOf(Story.ChapterOf(first >= 0 ? first : s.State.quest));
             Sfx.Play("click");
             RefreshPath();
@@ -96,7 +98,7 @@ namespace LastTide.Game
             if (_pathShown != _pathChapter)
             {
                 _pathShown = _pathChapter;
-                int at = Quests.All.FindIndex(start, end - start, q => { int k = Quests.All.IndexOf(q); return k >= s.State.quest || !s.Claimed(q); });
+                int at = Quests.All.FindIndex(start, end - start, q => { int k = Quests.All.IndexOf(q); return k >= s.State.quest || RewardDue(q); });
                 _pathScroll = Mathf.Max(0, at - start - 1) * rowH;
             }
             page.anchoredPosition = new Vector2(0, Mathf.Clamp(_pathScroll, 0, page.sizeDelta.y - view.rect.height));
@@ -114,7 +116,7 @@ namespace LastTide.Game
                 foreach (var r in q.Reward) { RewardTile(row, r, x, false, s.Claimed(q)); x += ChipWidth + 8; }
                 x = ultraX;
                 foreach (var r in q.Premium) { RewardTile(row, r, x, !s.Ultra, s.ClaimedUltra(q)); x += ChipWidth + 8; }
-                bool waiting = done && (!s.Claimed(q) || (s.Ultra && !s.ClaimedUltra(q)));
+                bool waiting = done && RewardDue(q);
                 if (waiting)
                 {
                     int idx = i;
