@@ -14,16 +14,16 @@ namespace LastTide.Game
         static readonly List<Vector3> _taken = new List<Vector3>();
         static System.Random _rng;
 
-        /// <summary>Camp structures: where each stands around the clearing, its facing, ring size and footprint, and the
-        /// guide step that reveals its blueprint.</summary>
-        static readonly (string id, Vector3 offset, float yaw, float ring, float footprint, string from)[] Sites =
+        /// <summary>Camp structures: where each stands around the clearing, its facing, ring size and footprint (the guide
+        /// step that reveals its blueprint is Quests.BlueprintFrom).</summary>
+        static readonly (string id, Vector3 offset, float yaw, float ring, float footprint)[] Sites =
         {
-            ("campfire",    new Vector3(0, 0, 0),      0,   2.6f, 1.2f, "wood"),
-            ("shelter",     new Vector3(-9, 0, 5),     160, 3.2f, 2.2f, "fiber"),
-            ("workbench",   new Vector3(9, 0, 4),      200, 2.6f, 1.3f, "scrap"),
-            ("raincatcher", new Vector3(-12, 0, -5),   0,   2.6f, 1.4f, "rain"),
-            ("chest",       new Vector3(11, 0, -5),    210, 2.2f, 0.9f, "chest"),
-            ("radio",       new Vector3(-2, 0, 11),    180, 2.4f, 1.0f, "radio"),
+            ("campfire",    new Vector3(0, 0, 0),      0,   2.6f, 1.2f),
+            ("shelter",     new Vector3(-9, 0, 5),     160, 3.2f, 2.2f),
+            ("workbench",   new Vector3(9, 0, 4),      200, 2.6f, 1.3f),
+            ("raincatcher", new Vector3(-12, 0, -5),   0,   2.6f, 1.4f),
+            ("chest",       new Vector3(11, 0, -5),    210, 2.2f, 0.9f),
+            ("radio",       new Vector3(-2, 0, 11),    180, 2.4f, 1.0f),
         };
 
         /// <summary>Harvest keys on this island start with this (empty at home, "grove:" at Palm Grove...).</summary>
@@ -67,7 +67,7 @@ namespace LastTide.Game
             foreach (var s in Sites)
             {
                 var p = Island.Ground(Island.Camp + s.offset);
-                SiteSpot.Create(nodes, s.id, p, s.yaw, s.ring, s.footprint, s.from);
+                SiteSpot.Create(nodes, s.id, p, s.yaw, s.ring, s.footprint, Quests.BlueprintFrom[s.id]);
                 Take(p, 4f);
             }
             Take(Island.Camp, Island.CampRadius * 0.5f);
@@ -890,7 +890,7 @@ namespace LastTide.Game
             foreach (var sp in Spot.All)
             {
                 var n = sp as NodeSpot;
-                if (n == null || !n.Active || n.Blocked) continue;
+                if (n == null || !n.Active || n.Blocked || !n.Reachable) continue;
                 var def = Content.Nodes[n.NodeKind];
                 bool useful = false;
                 foreach (var y in def.Yield) foreach (var c in need) if (y.id == c.id) useful = true;

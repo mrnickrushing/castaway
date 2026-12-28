@@ -105,7 +105,7 @@ namespace LastTide.Game
             // another device is offered once the island is up (see CloudRules).
             var meta = CloudSave.Meta();
             bool startOver = CloudSave.TakeStartOver();   // START OVER: a new island, not the iCloud one again
-            var step = startOver ? CloudStep.Upload : CloudRules.Decide(state != null, meta, CloudSave.Me, CloudSave.Seen, false, CloudSave.SeenSeq);
+            var step = startOver ? CloudStep.Upload : CloudRules.Decide(state != null, meta, CloudSave.Me, CloudSave.Seen, false, CloudSave.SeenSeq, CloudSave.KnownCopies);
             if (step != CloudStep.Upload)
             {
                 var cloud = CloudSave.Fetch();
@@ -156,6 +156,8 @@ namespace LastTide.Game
             {
                 if (FindFirstObjectByType<EventSystem>() == null)
                     new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+                // Ten pixels are half a millimetre on a phone: taps in the scrolling lists counted as drags and did nothing.
+                if (EventSystem.current != null) EventSystem.current.pixelDragThreshold = Mathf.Max(10, (int)(Screen.dpi * 0.08f));
             });
             Guard("map", () => MapView.Create());
             Guard("hud", () => Hud.Create());
@@ -194,8 +196,11 @@ namespace LastTide.Game
                 play ? "USE SAVED ISLAND" : "USE ICLOUD SAVE", () =>
                 {
                     Telemetry.Record("Cloud.choice", ("Cloud.kept", "cloud"));
+                    // What was paid for on this device comes along; and only once that island is on the disk is this one let go.
+                    var taken = new Session(cloud);
+                    taken.CarryPurchases(G.Session.State, false);
+                    if (!SaveSystem.Save(cloud)) { _offering = false; Hud.Instance.Toast("Couldn't save it just now. Free some space on your phone and try again"); return; }
                     CloudSave.MarkSeen(meta);
-                    SaveSystem.Save(cloud);
                     Restart();
                 },
                 // Keeping this island throws the saved one away for good: ask again when that one is further along.
@@ -288,7 +293,7 @@ namespace LastTide.Game
             RenderSettings.fog = !on;
             if (on) MapView.Instance.Show(G.Session.State.travel != null ? LastTide.Core.World.Location(G.Session.State.travel.to) : G.Session.Here);
             else MapView.Instance.Hide();
-            if (!on) StepOffRaft();
+            if (!on) { StepOffRaft(); OnPetChanged(); }   // a companion changed from the map
             Save();
         }
 
@@ -325,13 +330,15 @@ namespace LastTide.Game
             yield return null;
             var to = G.Session.Arrive();
             if (to == null) { _arriving = false; yield return ls.Finish(); yield break; }
+            // Closed between here and the landing, the game opens on the new island's beach, not at the old one's coordinates.
+            G.Session.State.placed = false;
             ls.SetProgress(0.3f, "Making landfall at " + to.Name + "...");
             yield return null;
             BuildWorld();
             ShowMap(false);
             var p = to.Home ? Island.Start + new Vector3(-9, 0, 0) : Island.Start;
             Player.Instance.Place(p, 0);
-            G.Session.State.px = p.x; G.Session.State.pz = p.z;
+            G.Session.State.px = p.x; G.Session.State.pz = p.z; G.Session.State.placed = true;
             if (Pet.Instance != null) Pet.Instance.Place(p + new Vector3(1.5f, 0, -1.5f));
             if (to.Home) Hud.Instance.Toast(to.Name);
             else CameraRig.Instance.Landfall();   // its name stands over the arrival shot
@@ -410,7 +417,9 @@ namespace LastTide.Game
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
             if ((!Hud.Instance || !Hud.Instance.Blocking) && !OnMap) G.Session.Tick(dt);
             else G.Session.UpdateEnergy();
-            if (G.Session.Settled) Ads.Start();      // no advert SDK in the first minutes of a new game
+            if (Player.Instance != null) Sfx.Ambience(Player.Instance.transform.position);   // here, not in Player: the map has sound settings too
+            // No advert SDK in the first minutes of a new game, and its consent question (Europe) not in the middle of a fight.
+            if (G.Session.Settled && Hud.Instance != null && (OnMap || Hud.Instance.Calm)) Ads.Start();
             Ads.Tick();
             _autosave -= Time.unscaledDeltaTime;
             if (_autosave <= 0) { _autosave = 15f; Save(); }
@@ -429,10 +438,10 @@ namespace LastTide.Game
             var shelter = G.Session.AtHome && G.Session.IsBuilt("shelter");
             var p = shelter ? WorldBuilder.SitePosition("shelter") + new Vector3(0, 0, -2.6f) : Island.Start;
             var bed = G.Session.AtHome ? G.Session.Bed : null;
-            if (bed != null) { Quaternion r; CampGrid.Pose(bed, out p, out r); p += r * new Vector3(1.6f, 0, 0); }
+            if (bed != null) { Quaternion r; CampGrid.Pose(bed, out p, out r); p += r * new Vector3(1.15f, 0, 0); }   // clear of the bed, on this side of a wall
             Player.Instance.Place(p, 0);
             Save();
-            if (G.Session.NewestBag != null)
+            if (G.Session.LastFallLeftBag && G.Session.NewestBag != null)
                 Hud.Instance.ConfirmOrWatch("Recover your backpack?", "Your backpack lies where you fell (the pockets stayed with you). Get it back right now for " + Session.RecoverBagCost + " doubloons, or walk back for it.", "RECOVER " + Session.RecoverBagCost,
                     () => { if (G.Session.RecoverBag()) Sfx.Play("coin"); }, AdReward.Bag, "WATCH TO RECOVER IT");
         }
@@ -440,6 +449,7 @@ namespace LastTide.Game
         /// <summary>Starts again from a fresh save: tears the game down and boots it anew next frame.</summary>
         public void Restart()
         {
+            _ready = false;   // this frame's autosave must not write the old island back over the new one
             var boot = new GameObject("Restart").AddComponent<Restarter>();
             boot.gameObject.AddComponent<AudioListener>(); // something to hear with until the new island has its camera
             if (Hud.Instance != null) Destroy(Hud.Instance.gameObject);

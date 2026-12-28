@@ -296,12 +296,15 @@ namespace LastTide.Game
             }
 
             // Right: seven days, the event runs as bars across them.
+            // The week from yesterday; the list on the left also reaches back for rewards still to take.
+            int week = today - 1;
+            var shown = runs.FindAll(r => r.End > week && r.Start < week + 7);
             float colW;
             var grid = UIKit.Rect("Grid", cal); grid.Fill(10);
             colW = 1f / 7;
             for (int i = 0; i < 7; i++)
             {
-                int d = from + i;
+                int d = week + i;
                 var colR = UIKit.Img("Col", grid, null, i % 2 == 0 ? new Color(1, 1, 1, 0.03f) : new Color(0, 0, 0, 0.03f)).rectTransform;
                 colR.anchorMin = new Vector2(i * colW, 0); colR.anchorMax = new Vector2((i + 1) * colW, 1); colR.offsetMin = colR.offsetMax = Vector2.zero;
                 var sep = UIKit.Img("Sep", colR, null, new Color(0, 0, 0, 0.18f)).rectTransform; sep.anchorMin = new Vector2(1, 0); sep.anchorMax = new Vector2(1, 1); sep.sizeDelta = new Vector2(3, 0); sep.anchoredPosition = Vector2.zero;
@@ -311,12 +314,12 @@ namespace LastTide.Game
             }
             var rows = UIKit.Rect("Rows", grid);
             rows.anchorMin = Vector2.zero; rows.anchorMax = Vector2.one; rows.offsetMin = Vector2.zero; rows.offsetMax = new Vector2(0, -96);
-            float rowH = Mathf.Min(120, 760f / Mathf.Max(1, runs.Count));
+            float rowH = Mathf.Min(120, 760f / Mathf.Max(1, shown.Count));
             float ry = 0;
-            foreach (var r in runs)
+            foreach (var r in shown)
             {
                 var run = r;
-                int a = Math.Max(r.Start, from) - from, e = Math.Min(r.End, to) - from;
+                int a = Math.Max(r.Start - week, 0), e = Math.Min(r.End - week, 7);
                 var bar = UIKit.Button("Run", rows, null, r.End <= today ? new Color(0.3f, 0.35f, 0.35f) : Teal, () => { _eventShown = run.Key; RefreshSeason(); });
                 var rt = (RectTransform)bar.transform;
                 rt.anchorMin = new Vector2(a * colW, 1); rt.anchorMax = new Vector2(e * colW, 1); rt.pivot = new Vector2(0, 1);

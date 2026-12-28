@@ -31,6 +31,12 @@ namespace LastTide.Core
 
     public static class Quests
     {
+        /// <summary>The guide step from which each camp structure's blueprint stands at camp.</summary>
+        public static readonly Dictionary<string, string> BlueprintFrom = new Dictionary<string, string>
+        {
+            { "campfire", "wood" }, { "shelter", "fiber" }, { "workbench", "scrap" }, { "raincatcher", "rain" }, { "chest", "chest" }, { "radio", "radio" },
+        };
+
         public static readonly List<Quest> All = new List<Quest>
         {
             Q("hatchet", "Grab the hatchet from the wreck", s => s.Has("hatchet") || s.Flag("got_hatchet"), node: "hatchet_pickup"),

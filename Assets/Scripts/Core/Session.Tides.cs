@@ -55,7 +55,7 @@ namespace LastTide.Core
             new FeatDef { Id = "three_isles", Name = "Island Hopper", Coins = 15, Earned = s => s.IslesReached >= 3 },
             new FeatDef { Id = "every_isle", Name = "The Whole Chart", Coins = 30, Earned = s => Content.Islands.Count > 0 && Content.Islands.All(i => s.Flag("visited_" + i.Location)) },
             new FeatDef { Id = "companion", Name = "Good Company", Coins = 20, Earned = s => s.OwnedPets.Count >= 2 },
-            new FeatDef { Id = "ten_builds", Name = "A Proper Camp", Coins = 20, Earned = s => s.State.builds.Count(b => b.done) >= 10 },
+            new FeatDef { Id = "ten_builds", Name = "A Proper Camp", Coins = 20, Earned = s => s.State.builds.Count(b => b.done) + s.State.pieces.Count >= 10 },
             new FeatDef { Id = "hundred_foes", Name = "A Hundred Fights", Coins = 25, Earned = s => s.State.kills >= 100 },
         };
 
@@ -242,7 +242,9 @@ namespace LastTide.Core
                 var reached = Content.Islands.Where(i => Flag("visited_" + i.Location)).ToList();
                 if (reached.Count > 0)
                 {
-                    var isl = reached[(int)(Tides.Mix(seed + 31337) % (uint)reached.Count)];
+                    // Picked once a rotation: a new island reached meanwhile must not swap the offer (or sell a second pair).
+                    var isl = reached.FirstOrDefault(i => i.Ingredient == State.postMat);
+                    if (isl == null) { isl = reached[(int)(Tides.Mix(seed + 31337) % (uint)reached.Count)]; State.postMat = isl.Ingredient; }
                     list.Add(new OfferDef { Id = "mat_" + isl.Ingredient, Name = Content.NameOf(isl.Ingredient), Price = 40, Items = new[] { Content.I(isl.Ingredient, 2) },
                         Blurb = "From " + World.Location(isl.Location).Name + ", by a trader who made the trip for you. Two, no more." });
                 }

@@ -31,7 +31,8 @@ namespace LastTide.Game
             _trip = UIKit.Img("Trip", _root, null, new Color(0, 0, 0, 0.72f)).rectTransform;
             _trip.Fill();
             _trip.GetComponent<Image>().raycastTarget = true;
-            var box = UIKit.Img("Box", _trip, UIKit.Round, UIKit.Panel).rectTransform;
+            var fit = UIKit.Rect("Fit", _trip);   // shrinks a long card to the screen, so CONTINUE is always on it
+            var box = UIKit.Img("Box", fit, UIKit.Round, UIKit.Panel).rectTransform;
             const float W = 1320;
             float y = -34;
             Text Line(string name, string text, int size, Color col, float h, TextAnchor a = TextAnchor.UpperCenter, bool bold = false)
@@ -118,7 +119,9 @@ namespace LastTide.Game
             var ok = UIKit.Button("Continue", box, "CONTINUE", new Color(0.8f, 0.62f, 0.12f), CloseTrip, 36);
             ((RectTransform)ok.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y - 20), new Vector2(340, 84));
             y -= 20 + 84 + 34;
-            box.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, Mathf.Min(1040, -y)));
+            box.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, -y));
+            fit.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, -y));
+            fit.localScale = Vector3.one * Mathf.Min(1, (_root.rect.height - 40) / -y);
             StartCoroutine(PopIn(box, 0));
             Sfx.Play("quest");
         }

@@ -86,6 +86,8 @@ namespace LastTide.Game
 
         /// <summary>Signed in or out, or the saved game was read and isn't what it was (first read, or another device wrote).</summary>
         public static event Action Changed;
+        /// <summary>Everything set or removed so far is written in the player's account.</summary>
+        public static event Action Written;
 
         /// <summary>Call once at launch: starts Play Games and finds out whether the player is signed in.</summary>
         public static void Begin()
@@ -308,7 +310,7 @@ namespace LastTide.Game
             }
             _saving = -1;
             _remote = data ?? "";
-            if (_dirty) Flush();
+            if (_dirty) Flush(); else if (Written != null) Written();
         }
 
         void OnChanged(string answer)

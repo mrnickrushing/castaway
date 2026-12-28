@@ -73,13 +73,22 @@ namespace LastTide.Game
             return _grad = Sprite.Create(t, new Rect(0, 0, 4, 64), new Vector2(0.5f, 0.5f));
         }
 
+        int _sceneStep = -1;   // the first guide step whose scene hasn't been looked at since launch
+
         /// <summary>Plays the scene that opens the current guide step, once.</summary>
         void CheckStory()
         {
             if (_scene != null || LoadingScreen.Active || Cinema.Playing || _passOut > 0) return;
             var s = G.Session;
-            var sc = Story.SceneFor(s.CurrentQuest.Id);
-            if (sc == null || s.Flag("scene_" + sc.Id)) return;
+            // Finishing one step can complete the next ones too (their things already gathered): each step's scene still plays.
+            if (_sceneStep < 0) _sceneStep = s.State.quest;
+            SceneDef sc = null;
+            for (; sc == null && _sceneStep <= s.State.quest && _sceneStep < Quests.All.Count; _sceneStep++)
+            {
+                sc = Story.SceneFor(Quests.All[_sceneStep].Id);
+                if (sc != null && s.Flag("scene_" + sc.Id)) sc = null;
+            }
+            if (sc == null) return;
             // The chapter's movie first (once), then the scene's words.
             if (sc.Movie != null && !s.Flag("movie_" + sc.Movie) && Cinema.Has(sc.Movie))
             {

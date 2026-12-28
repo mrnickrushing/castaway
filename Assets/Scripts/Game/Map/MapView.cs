@@ -361,13 +361,14 @@ namespace LastTide.Game
 
         public void Show(LocationDef focus)
         {
+            Shader.SetGlobalVector("_GrassHue", new Vector4(1, 1, 1, 0));   // the islands' own colours, not the tone of the one just left
             gameObject.SetActive(true);
             _focus = _focusGoal = World(focus);
             _dist = _distGoal = 330;
             Place();
         }
 
-        public void Hide() { gameObject.SetActive(false); }
+        public void Hide() { gameObject.SetActive(false); Shader.SetGlobalVector("_GrassHue", (Vector4)Island.GrassHue); }
 
         public void FocusOn(LocationDef l) { _focusGoal = World(l) + new Vector3(55, 0, 0); }
 

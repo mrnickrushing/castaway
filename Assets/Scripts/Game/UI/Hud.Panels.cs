@@ -278,7 +278,7 @@ namespace LastTide.Game
 
         void CloseAll()
         {
-            _dismissed = (object)_storage ?? (object)_lootKey ?? _station;
+            _dismissed = (object)_storage ?? (object)_lootKey ?? _station ?? _dismissed;   // closing the BAG mustn't reopen the campfire
             _station = null; _storage = null; _lootKey = null; _bagOpen = false; _sel = -1; _dirty = true;
         }
 
@@ -300,7 +300,7 @@ namespace LastTide.Game
                     Sfx.Play(d == null ? "click" : d.Worth > 0 ? "coin" : d.Drunk ? "drink" : d.Kind == ItemKind.Food ? "eat"
                         : d.Kind == ItemKind.Medical ? "cloth" : d.Kind == ItemKind.Weapon || d.Kind == ItemKind.Tool ? (holding ? "cloth" : "swing") : "click");
             }
-            if (s.State.backpack[_sel].Empty) _sel = -1;
+            if (_sel >= 0 && s.State.backpack[_sel].Empty) _sel = -1;   // raw meat can knock you out, which closes the bag
         }
 
         void DropSelected()
@@ -309,7 +309,15 @@ namespace LastTide.Game
             if (_sel < 0 || s.State.backpack[_sel].Empty) { Toast("Choose an item first"); return; }
             int slot = _sel;
             var sl = s.State.backpack[slot];
-            Confirm("Throw away?", sl.n + " " + Content.NameOf(sl.id) + " will be gone for good.", "THROW AWAY", () => { s.Discard(slot); _sel = -1; });
+            string what = sl.id; int n = sl.n;
+            Confirm("Throw away?", n + " " + Content.NameOf(what) + " will be gone for good.", "THROW AWAY", () =>
+            {
+                // Chopping goes on behind the question: only what was named goes, not what came in meanwhile.
+                if (sl.id != what || sl.n < n) Toast("Your backpack changed: choose again");
+                else if (sl.n > n) { sl.n -= n; _dirty = true; }
+                else s.Discard(slot);
+                _sel = -1;
+            });
         }
 
         void RefreshPanels()
@@ -321,6 +329,7 @@ namespace LastTide.Game
             {
                 _invCoins.text = s.State.coins.ToString();
                 FitInventory();
+                InvButtonStates();
                 InvGrid();
                 InvGear();
                 Clear(_invSide);
@@ -354,10 +363,11 @@ namespace LastTide.Game
         {
             // Rows down (pockets, then the backpack) and six tiles across (clothes and five), leaving the side card at least 700.
             int rows = 1 + (G.Session.State.backpack.Count - Content.PocketSlots + 4) / 5;
-            float w = _root.rect.width, h = _root.rect.height - 290 - (G.Session.State.waiting.Count > 0 ? 60 : 0);
+            float w = _root.rect.width - (EdgeLeft - 60), h = _root.rect.height - 290 - (G.Session.State.waiting.Count > 0 ? 60 : 0);
             Cell = Mathf.Floor(Mathf.Clamp(Mathf.Min(h / rows, (w - 1126) / 6), 104, 176));
             _invGear.sizeDelta = new Vector2(Cell, 4 * Cell);
-            float x = 126 + Cell;
+            _invGear.anchoredPosition = new Vector2(EdgeLeft, _invGear.anchoredPosition.y);
+            float x = EdgeLeft + 66 + Cell;
             _invGrid.anchoredPosition = new Vector2(x, _invGrid.anchoredPosition.y);
             _invGrid.sizeDelta = new Vector2(5 * Cell, _invGrid.sizeDelta.y);
             _invButtons.anchoredPosition = new Vector2(x, _invButtons.anchoredPosition.y);
@@ -390,7 +400,7 @@ namespace LastTide.Game
                 int idx = i;
                 SlotCell(_invGrid, s.State.backpack[i], new Vector2((k % 5) * Cell, -y - (k / 5) * Cell), Cell - 6, i == _sel, i == s.State.equipped, () =>
                 {
-                    if (store != null) { if (s.StoreSlotTo(store, idx) > 0) Sfx.Play("deliver"); return; }
+                    if (store != null) { if (s.State.backpack[idx].Empty) return; if (s.StoreSlotTo(store, idx) > 0) Sfx.Play("deliver"); else Toast("No room left in there"); return; }
                     if (_sel == idx) UseSelected(); else { _sel = idx; _dirty = true; }
                 }, !s.State.backpack[i].Empty && needs.Contains(s.State.backpack[i].id));
             }
@@ -555,11 +565,11 @@ namespace LastTide.Game
             for (int i = 0; i < store.Count; i++)
             {
                 int idx = i;
-                SlotCell(grid, store[i], new Vector2((i % 6) * 100, -(i / 6) * 100), 94, false, false, () => { if (s.TakeFrom(store, idx) > 0) Sfx.Play("gather"); }, !store[i].Empty && needs.Contains(store[i].id));
+                SlotCell(grid, store[i], new Vector2((i % 6) * 100, -(i / 6) * 100), 94, false, false, () => { if (store[idx].Empty) return; if (s.TakeFrom(store, idx) > 0) Sfx.Play("gather"); else Toast("Backpack full"); }, !store[i].Empty && needs.Contains(store[i].id));
             }
             var hint = UIKit.Label("Hint", _invSide, "Tap your items to store them, stored items to take them.", 24, new Color(1, 1, 1, 0.55f), TextAnchor.LowerCenter, false);
             hint.rectTransform.Fill(); hint.rectTransform.offsetMin = new Vector2(20, 120);
-            var all = UIKit.Button("Store", _invSide, "STORE RESOURCES", new Color(0.15f, 0.45f, 0.45f), () => { if (s.StoreResourcesTo(store) > 0) Sfx.Play("deliver"); }, 32);
+            var all = UIKit.Button("Store", _invSide, "STORE RESOURCES", new Color(0.15f, 0.45f, 0.45f), () => { if (s.StoreResourcesTo(store) > 0) Sfx.Play("deliver"); else Toast("Nothing to store, or no room left"); }, 32);
             ((RectTransform)all.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 26), new Vector2(400, 80));
         }
 
@@ -629,7 +639,7 @@ namespace LastTide.Game
             if (job != null)
             {
                 var jr = Content.Recipes[job.recipe];
-                float total = jr.Seconds * Mathf.Max(1, job.count / jr.Count);
+                float total = jr.Seconds * Mathf.Max(1, job.count / jr.Count) / s.StationSpeed(station);
                 float t = 1 - (float)((job.doneAt - s.Now) / total);
                 var bar = UIKit.Img("Bar", area, null, new Color(0, 0, 0, 0.5f));
                 bar.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(320, -296), new Vector2(180, 16));

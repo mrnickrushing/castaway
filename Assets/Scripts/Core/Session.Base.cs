@@ -274,7 +274,7 @@ namespace LastTide.Core
         }
 
         /// <summary>Time multiplier at a station (an upgraded campfire cooks twice as fast).</summary>
-        float StationSpeed(string station) { return station == "campfire" && Level("campfire") >= 2 ? 2f : 1f; }
+        public float StationSpeed(string station) { return station == "campfire" && Level("campfire") >= 2 ? 2f : 1f; }
 
         public string CraftBlocked(string recipe, int qty)
         {

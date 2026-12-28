@@ -167,6 +167,7 @@ namespace LastTide.Game
                 if (c.GetComponentInChildren<Renderer>() != null)
                     a._parts.Add(new Part { T = c, Pos = c.localPosition, Rot = c.localRotation, Scale = c.localScale, Size = BuildFx.Bounds(c).size.magnitude });
             if (a._parts.Count == 0) a._parts.Add(new Part { T = t, Pos = t.localPosition, Rot = t.localRotation, Scale = t.localScale, Size = 2 });
+            a._shown = a._parts.Count;   // the model comes whole: the first progress hides what isn't paid for
             return a;
         }
 

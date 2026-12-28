@@ -65,6 +65,7 @@ namespace LastTide.Game
         {
             var pl = Player.Instance;
             if (pl == null) return;
+            if (Hud.Instance != null && Hud.Instance.Blocking) return;   // a card holds the world still: its enemies can't fight back
             float dt = Time.deltaTime;
             var me = transform.position;
             // A fight: anything hostile close to the castaway.
@@ -102,7 +103,7 @@ namespace LastTide.Game
             {
                 var step = dir.normalized * Mathf.Min(speed * dt, dir.magnitude);
                 var next = me + step;
-                if (Island.Walkable(next.x, next.z)) me = Obstacles.Resolve(next, 0.3f);
+                if (Island.CanStep(next.x, next.z)) me = Obstacles.Resolve(next, 0.3f);
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), dt * 10);
             }
             transform.position = Island.Ground(me);

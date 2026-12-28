@@ -96,7 +96,9 @@ namespace LastTide.Game
             }
             var group = Content.PieceGroups[_buildTab];
             int n = 0;
-            foreach (var d in Content.Pieces.Values.Where(p => p.Group == group))
+            var ds = Content.Pieces.Values.Where(p => p.Group == group).ToList();
+            float step = Mathf.Min(330, (_root.rect.width - 100) / Mathf.Max(1, ds.Count));   // six pieces of furniture on an iPad
+            foreach (var d in ds)
             {
                 string id = d.Id;
                 bool locked = s.State.level < d.Level;
@@ -105,7 +107,7 @@ namespace LastTide.Game
                     if (locked) { Toast("Needs level " + d.Level); return; }
                     PickPiece(id);
                 });
-                ((RectTransform)tile.transform).Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(n * 330, 0), new Vector2(316, 216));
+                ((RectTransform)tile.transform).Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(n * step, 0), new Vector2(step - 14, 216));
                 tile.GetComponent<Image>().sprite = null;
                 var icon = UIKit.Img("Icon", tile.transform, ModelIcons.Piece(id), locked ? new Color(1, 1, 1, 0.35f) : Color.white);
                 icon.preserveAspect = true;

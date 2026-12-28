@@ -145,7 +145,7 @@ namespace LastTide.Game
             var s = G.Session;
             if (!s.Settled || LoadingScreen.Active || StoryPlaying) return;
             var sky = s.Sky;
-            if (!_skyKnown) { _skyKnown = true; _skyTold = sky; if (sky != Sky.Fair) Toast(Session.SkySays(sky)); if (s.Tide != null) Toast(s.Tide.Name + " this week: see the journal"); return; }
+            if (!_skyKnown) { _skyKnown = true; _skyTold = sky; var week = s.Tide != null ? s.Tide.Name + " this week: see the journal" : null; if (sky != Sky.Fair) Toast(week != null ? Session.SkySays(sky) + ".  " + week : Session.SkySays(sky)); else if (week != null) Toast(week); return; }
             if (sky != _skyTold) { _skyTold = sky; Toast(Session.SkySays(sky)); }
         }
     }

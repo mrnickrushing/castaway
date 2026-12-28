@@ -437,7 +437,7 @@ namespace LastTide.Game
                 var along = rot * Vector3.right;
                 for (int k = -2; k <= 2; k++)
                 {
-                    if (p.id == "doorway" && Mathf.Abs(k) < 1) continue;
+                    if (p.id == "doorway" && Mathf.Abs(k) < 2) continue;   // the castaway is 0.8 m wide
                     Obstacles.Add(pos + along * k * 0.6f, 0.4f, v);
                 }
             }
@@ -474,8 +474,6 @@ namespace LastTide.Game
             if (Def.Station != null) Hud.Instance.CloseStation(Def.Station);
             if (Def.Slots > 0) Hud.Instance.CloseStorage(State);
         }
-
-        protected override void OnDisable() { base.OnDisable(); Obstacles.Remove(this); }
 
         float _work;
 
@@ -540,6 +538,14 @@ namespace LastTide.Game
                 v.enabled = false;
                 Crumble.Play(v.gameObject);
             }
+            // What stood on a floor that is gone comes down to the ground.
+            if (gone.Count > 0)
+                foreach (var kv in _views)
+                {
+                    if (kv.Value == null || Content.Pieces[kv.Key.id].Kind != PieceKind.Object) continue;
+                    Vector3 at; Quaternion turn; CampGrid.Pose(kv.Key, out at, out turn);
+                    kv.Value.transform.position = at;
+                }
             _ready = true;
         }
 
@@ -550,6 +556,8 @@ namespace LastTide.Game
             {
                 if (kv.Value == null) continue;
                 float d = Vector3.Distance(kv.Value.transform.position, world);
+                // Furniture stands in the middle of its floor: it is what was tapped, the floor under it only once it's gone.
+                if (Content.Pieces[kv.Key.id].Kind == PieceKind.Floor) d += 0.6f;
                 if (d < bd) { bd = d; best = kv.Key; }
             }
             return best;

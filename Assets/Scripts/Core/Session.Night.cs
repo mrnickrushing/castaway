@@ -68,7 +68,13 @@ namespace LastTide.Core
                 for (int i = 0; i < items; i++)
                 {
                     var id = pool[rng.Next(pool.Length)];
-                    if (id == "doubloon") { n.slots[i].id = "doubloon"; n.slots[i].n = 3 + rng.Next(8); continue; }
+                    if (id == "doubloon")
+                    {
+                        // Its own slot: rolls that stacked leave later things in the slot this one's number points at.
+                        var free = n.slots.Find(x => x.Empty);
+                        if (free != null) { free.id = "doubloon"; free.n = 3 + rng.Next(8); }
+                        continue;
+                    }
                     var d = Content.Item(id);
                     int count = d == null || d.Stack <= 1 ? 1 : 1 + rng.Next(4);
                     Inventory.Add(n.slots, id, count);
@@ -90,7 +96,7 @@ namespace LastTide.Core
                 if (s.Empty) continue;
                 if (s.id == "doubloon") { Give("doubloon", s.n); got += s.n; s.Clear(); continue; }
                 int k = Inventory.Add(State.backpack, s.id, s.n, s.wear);
-                if (k > 0) { TripGained(s.id, k); Gained?.Invoke(s.id, k); Tally("loot", k); }
+                if (k > 0) { TripGained(s.id, k); Gained?.Invoke(s.id, k); MarkFound(s.id); Tally("loot", k); }
                 s.n -= k; got += k;
                 if (s.n <= 0) s.Clear();
             }
@@ -116,6 +122,9 @@ namespace LastTide.Core
         {
             return new[] { Content.I("doubloon", 5 + level), level % 3 == 0 ? Content.I("bandage", 2) : Content.I("meat", 2) };
         }
+
+        /// <summary>The next level-up reward would go into the backpack.</summary>
+        public bool LevelRewardFits { get { return LevelRewardsWaiting > 0 && Fits(LevelReward(2 + State.levelsClaimed)); } }
 
         /// <summary>Takes every waiting level-up reward; returns the levels they were for.</summary>
         public List<int> ClaimLevelRewards()

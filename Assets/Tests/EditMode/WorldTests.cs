@@ -71,6 +71,7 @@ namespace LastTide.Tests
         {
             var g = Fresh();
             var grove = World.Location("grove");
+            g.State.quest = Quests.All.FindIndex(q => q.Id == "campfire");   // its blueprint stands at camp
             Assert.IsTrue(g.Travel(grove, true)); _now += 600; g.Arrive();
             Assert.IsNotNull(g.State.trip);
             g.Give("wood", 4); g.Give("wood", 2); g.Give("doubloon", 15);

@@ -69,6 +69,7 @@ namespace LastTide.Core
             foreach (var b in Content.Builds.Values)
             {
                 if (list.Count >= max) break;
+                if (Quests.BlueprintFrom.TryGetValue(b.Id, out var from) && State.quest < Quests.All.FindIndex(q => q.Id == from)) continue;   // its blueprint isn't at camp yet
                 if (IsBuilt(b.Id))
                 {
                     var up = UpgradeCost(b.Id);

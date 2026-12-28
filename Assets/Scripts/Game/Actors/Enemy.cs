@@ -296,7 +296,8 @@ namespace LastTide.Game
         {
             var next = pos + step;
             if (!Island.CanStep(next.x, next.z) || Island.Height(next.x, next.z) < 0.4f) return pos;
-            return Obstacles.Resolve(next, 0.6f);
+            next = Obstacles.Resolve(next, 0.6f);
+            return Island.CanStep(next.x, next.z) && Island.Height(next.x, next.z) >= 0.4f ? next : pos;   // never pushed into the sea
         }
     }
 

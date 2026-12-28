@@ -170,7 +170,7 @@ namespace LastTide.Game
                 if (PlayCloud.SignedIn) Setting(ref y, CloudLine(), "SAVE NOW", () =>
                 {
                     if (!CloudSave.Available) { Toast("Still reading your Google Play Games save. Try again in a moment"); return; }
-                    GameRoot.Instance.Save(); CloudSave.Push(s.State, true); Toast("Saved to Google Play Games"); RefreshHelp();
+                    SaveNow("Saving to Google Play Games...");
                 });
                 else Setting(ref y, "Back up your island with Google Play Games", "SIGN IN", () =>
                     PlayCloud.SignIn(ok => { if (ok) Telemetry.Record("Account.signedIn", ("Account.provider", "playGames")); else Toast("Couldn't sign in to Google Play Games"); if (_helpOpen) RefreshHelp(); }));
@@ -183,7 +183,7 @@ namespace LastTide.Game
                 Setting(ref y, CloudLine(), "SAVE NOW", () =>
                 {
                     if (!CloudSave.Available) { Toast("Sign in to iCloud in your iPhone's Settings to back up your island"); return; }
-                    GameRoot.Instance.Save(); CloudSave.Push(s.State, true); Toast("Saved to iCloud"); RefreshHelp();
+                    SaveNow("Saved to iCloud");
                 });
                 Setting(ref y, Lookout.SignedIn ? "Game Center: your boards and feats" : "Game Center: boards and feats (sign in)", "OPEN", Lookout.Open);
             }
@@ -196,9 +196,13 @@ namespace LastTide.Game
             if (Ads.ChoicesOwed) Setting(ref y, "Advert privacy choices", "OPEN", () => Ads.ReopenChoices(ok => { if (!ok) Toast("Couldn't open the choices just now. Try again in a moment."); }));
             Setting(ref y, "Help and support", "OPEN", () => Application.OpenURL(SupportUrl));
             Setting(ref y, "Send feedback or report a problem (" + FeedbackAddress + ")", "WRITE", WriteToUs);
-            Setting(ref y, "Start a new game (erases this one)", "START OVER", () => Confirm("Start over?", "Your island, camp and backpack will be gone for good. Purchases stay with your " + (OnAndroid ? "Google Play" : "Apple") + " account and can be restored.", "START OVER", () =>
+            Setting(ref y, "Start a new game (erases this one)", "START OVER", () => Confirm("Start over?", "Your island, camp and backpack will be gone for good. What you bought comes along: the backpack, Ultra, this season's premium and bought doubloons you haven't spent.", "START OVER", () =>
             {
+                // A new island that already holds what was paid for (it is saved, so the launch opens it instead of the old one).
+                var fresh = new Session(GameState.New());
+                fresh.CarryPurchases(s.State, true);
                 SaveSystem.Delete();
+                SaveSystem.Save(fresh.State);
                 CloudSave.StartOver();
                 GameRoot.Instance.Restart();
             }));
@@ -296,7 +300,7 @@ namespace LastTide.Game
                 OnAndroid
                 ? (GoogleSignIn.Active ? "This signs you out of Sign in with Google and erases" : AppleAccount.SignedIn ? "This signs you out of Sign in with Apple and erases" : "This erases") + " your island, camp and backpack on this device and in your Google Play Games save, and gives the game a new anonymous statistics id. "
                   + "Purchases stay with your Google Play account and come back with Restore purchases. This cannot be undone."
-                : "This signs you out of Sign in with Apple, unlinks your purchases and erases your island, camp and backpack on this device and in iCloud. "
+                : (GoogleSignIn.Active ? "This signs you out of Sign in with Google, unlinks your purchases and erases" : AppleAccount.SignedIn ? "This signs you out of Sign in with Apple, unlinks your purchases and erases" : "This erases") + " your island, camp and backpack on this device and in iCloud. "
                 + "Purchases come back with Restore purchases. This cannot be undone.\n<size=26>To remove the app from your Apple ID too: iPhone Settings > your name > Sign in with Apple.</size>",
                 "DELETE", () =>
                 {
@@ -329,6 +333,14 @@ namespace LastTide.Game
                     RateMemory(rateKept);
                     GameRoot.Instance.Restart();
                 }, null, "KEEP IT");
+        }
+
+        /// <summary>SAVE NOW: says "saved" only when something was.</summary>
+        void SaveNow(string done)
+        {
+            GameRoot.Instance.Save();
+            Toast(CloudSave.Push(G.Session.State, true) ? done : "Not saved to the cloud just now: try again in a few minutes");
+            RefreshHelp();
         }
 
         Button Setting(ref float y, string label, string button, System.Action act)
