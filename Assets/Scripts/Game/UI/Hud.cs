@@ -648,7 +648,7 @@ namespace LastTide.Game
         /// <summary>"+3 Wood" with its icon, floating up from the castaway's head.</summary>
         public void Pop(string id, int n)
         {
-            var rt = UIKit.Rect("Pop", _worldLayer).Place(Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300, 64));
+            var rt = UIKit.Rect("Pop", _worldLayer).Place(Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(480, 64));   // wide enough for one line
             var g = rt.gameObject.AddComponent<CanvasGroup>();
             var icon = UIKit.Rect("Icon", rt).Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(40, 0), new Vector2(64, 64));
             UIKit.ItemIcon(icon, id, 64, false); // floats over the field: never catch a touch meant for the stick
@@ -659,7 +659,7 @@ namespace LastTide.Game
             var world = Player.Instance.transform.position + Vector3.up * 2.4f;
             _pops.Add(new PopUp { Rt = rt, World = world, Age = -_popStagger, Life = 1.4f, Group = g });
             if (n > 0 && Content.Item(id) != null && !Content.IsPerk(id)) StartCoroutine(FlyToBag(id, world, _popStagger));
-            _popStagger += 0.25f;
+            _popStagger += 0.45f;   // a line's height apart as they rise
         }
 
         /// <summary>What was picked up arcs from the castaway into the BAG button, which bumps as it lands.</summary>
@@ -712,7 +712,7 @@ namespace LastTide.Game
                 float t = p.Age / p.Life;
                 if (t >= 1) { Destroy(p.Rt.gameObject); _pops.RemoveAt(i); continue; }
                 var c = ToCanvas(p.World);
-                p.Rt.anchoredPosition = (Vector2)c + Vector2.up * (t * 120);
+                p.Rt.anchoredPosition = (Vector2)c + Vector2.up * (t * 160);
                 p.Group.alpha = t < 0.15f ? t / 0.15f : t > 0.7f ? (1 - t) / 0.3f : 1;
                 p.Rt.localScale = Vector3.one * (t < 0.1f ? Mathf.Lerp(0.5f, 1.35f, t / 0.1f) : t < 0.22f ? Mathf.Lerp(1.35f, 1f, (t - 0.1f) / 0.12f) : 1);   // punch in, settle
             }

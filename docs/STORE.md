@@ -29,7 +29,7 @@ To go live:
    buy in a TestFlight build with a sandbox account; the purchase shows under Customers in RevenueCat.
 5. The store listing lives in `docs/appstore/listing.json` (subtitle, description, keywords, promotional text, URLs,
    categories, age rating answers) with the screenshots in `docs/appstore/screens/` (iPhone 6.9" 2868x1320 and
-   iPad 13" 2752x2064, taken in Play mode with `Tools/store-shot.sh`). `Tools/appstore/listing.py` (Codemagic
+   iPad 13" 2752x2064, taken in Play mode with `Tools/store-shot.sh`, headlines by `Tools/art/store_shots.py`). `Tools/appstore/listing.py` (Codemagic
    `lasttide-listing`, LASTTIDE_REF picks the castaway branch) writes them to the version being prepared, sets the
    app free in every territory if it has no price yet, and replaces screenshots only when they changed. The paid
    Season premium track gives gold chests with random contents, so the age rating answers yes to loot boxes.
