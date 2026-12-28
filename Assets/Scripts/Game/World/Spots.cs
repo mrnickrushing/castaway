@@ -578,7 +578,10 @@ namespace LastTide.Game
         {
             get
             {
-                int k = 0;
+                // The newest six when there are more: the one just dropped must be there to walk back to.
+                int here = 0, k;
+                foreach (var b in G.Session.State.lostBags) if ((b.location ?? LastTide.Core.World.HomeId) == G.Session.State.location) here++;
+                k = -Mathf.Max(0, here - Max);
                 foreach (var b in G.Session.State.lostBags)
                     if ((b.location ?? LastTide.Core.World.HomeId) == G.Session.State.location && k++ == _nth) return b;
                 return null;

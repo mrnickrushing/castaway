@@ -109,7 +109,7 @@ namespace LastTide.Core
                 n.rolled = false;
             }
             else if (got == 0) Toast?.Invoke("Backpack full");
-            if (got > 0) { AddXp(2); Changed?.Invoke(); CheckQuests(); }
+            if (got > 0) { if (State.equipped < 0) AutoEquip(); AddXp(2); Changed?.Invoke(); CheckQuests(); }
             return got;
         }
 

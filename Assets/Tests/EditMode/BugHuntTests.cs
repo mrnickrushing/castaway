@@ -198,6 +198,9 @@ namespace LastTide.Tests
             double real = TestGame.Now;
             TestGame.Now += (Season.CycleDays + run.Def.Days + 1) * 86400.0;
             int _ = g.SeasonPoints;
+            Assert.IsNotNull(g.Progress(run), "a clock that jumps ahead once settles nothing");
+            g = new Session(g.State) { RealNow = () => TestGame.Now };
+            TestGame.Now += 86400; _ = g.SeasonPoints;
             Assert.Greater(g.State.coins + g.State.backpack.Sum(s => s.Empty ? 0 : s.n) + g.State.waiting.Sum(w => w.n), before);
             Assert.IsNull(g.Progress(run), "and the entry is gone");
             TestGame.Now = real;
@@ -214,6 +217,80 @@ namespace LastTide.Tests
                 ids.Add(g.OffersNow.Last().Id);
             }
             Assert.AreEqual(1, ids.Count);
+        }
+
+        [Test]
+        public void TheStarterPackComesAlong_AndAWrongClockLosesNoPayment()
+        {
+            var phone = TestGame.New();
+            phone.GrantPurchase("lasttide.starter", "s1");
+            var cloud = new Session(GameState.New()) { RealNow = () => TestGame.Now };
+            int coins = cloud.State.coins;
+            cloud.CarryPurchases(phone.State, false);
+            Assert.AreEqual(coins + 300, cloud.State.coins);
+            Assert.AreEqual(1, cloud.Count("spear"));
+
+            double real = TestGame.Now;
+            var g = TestGame.New();
+            coins = g.State.coins;
+            TestGame.Now = real + 3 * 86400;                             // the clock is three days fast
+            g.BeginPurchase(Pouch, new[] { "earlier" });
+            TestGame.Now = real + 3600; g.UpdateEnergy();                // set right; the app had died after paying
+            var list = new[] { R("earlier", real - 50000), R("mine", real + 30) };
+            Assert.AreEqual(1, g.ReconcilePurchases(list).Count);
+            Assert.IsEmpty(g.ReconcilePurchases(list));
+            Assert.AreEqual(coins + 120, g.State.coins);
+            TestGame.Now = real;
+        }
+
+        [Test]
+        public void APaymentDeliveredBeforeTheListKnewItIsNotGivenAgain()
+        {
+            var g = TestGame.New();
+            int coins = g.State.coins;
+            g.GrantPurchase(Pouch, "store-id", g.BeginPurchase(Pouch));  // the list was behind
+            TestGame.Now += 60;
+            g.BeginPurchase(Pouch);                                       // tried again, failed
+            Assert.IsEmpty(g.ReconcilePurchases(new[] { R("list-id", TestGame.Now - 60) }));
+            Assert.AreEqual(coins + 120, g.State.coins);
+        }
+
+        [Test]
+        public void ASeasonPassSurvivesAClockThatRanAhead()
+        {
+            var g = TestGame.New();
+            g.GrantPurchase(Season.PremiumProduct, "p");
+            double real = TestGame.Now;
+            TestGame.Now += 300 * 86400.0; int _ = g.SeasonPoints;
+            TestGame.Now = real; g.UpdateEnergy();
+            Assert.IsTrue(g.SeasonPremium);
+        }
+
+        [Test]
+        public void AFinishedCraftWithNoRoomSaysSo()
+        {
+            var g = TestGame.New();
+            foreach (var x in g.State.backpack) { x.id = "wood"; x.n = Content.Item("wood").Stack; }
+            g.State.backpack[0].id = "fiber"; g.State.backpack[0].n = 40;
+            var said = new System.Collections.Generic.List<string>();
+            g.Toast += said.Add;
+            Assert.IsTrue(g.Craft("rope", 1));
+            for (int i = 0; i < 60; i++) g.Tick(1);
+            Assert.AreEqual(1, said.Count(m => m.Contains("ready: make room")), "told once");
+            StringAssert.Contains("make room", g.CraftBlocked("rope", 1));
+            g.State.backpack[5].Clear();
+            g.Tick(1);
+            Assert.AreEqual(1, g.Count("rope") > 0 ? 1 : 0);
+        }
+
+        [Test]
+        public void TheLastStepsRewardCanBeTaken()
+        {
+            var g = TestGame.New();
+            g.State.quest = Quests.All.Count - 1;
+            g.ClaimAll();
+            Assert.IsTrue(g.Claimed(Quests.All.Last()));
+            Assert.AreEqual(0, g.Claimable);
         }
 
         [Test]

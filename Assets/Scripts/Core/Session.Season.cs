@@ -69,12 +69,16 @@ namespace LastTide.Core
             int today = Today;
             if (_eventsSettled == today) return;
             _eventsSettled = today;
+            // By the last day seen before this one: a clock that jumped ahead by mistake settles nothing.
+            int seen = State.settleDay;
+            State.settleDay = today;
+            if (seen <= 0 || seen > today) return;
             int n = 0;
             foreach (var p in State.events.ToList())
             {
                 int at = (p.key ?? "").IndexOf('@'), start;
                 var def = at < 0 ? null : Season.Events.FirstOrDefault(e => e.Id == p.key.Substring(0, at));
-                if (def != null && int.TryParse(p.key.Substring(at + 1), out start) && start + def.Days > today - Season.CycleDays) continue;
+                if (def != null && int.TryParse(p.key.Substring(at + 1), out start) && start + def.Days > seen - Season.CycleDays) continue;
                 State.events.Remove(p);
                 if (def == null) continue;
                 for (int i = p.claimed; i < def.Targets.Length && p.n >= def.Targets[i]; i++, n++)
@@ -104,7 +108,10 @@ namespace LastTide.Core
         void Deliver(ItemCount r)
         {
             if (r.n <= 0) return;
-            if (NeedsNoRoom(r.id)) Give(r.id, r.n); else GiveOrHold(r.id, r.n);
+            if (NeedsNoRoom(r.id)) { Give(r.id, r.n); return; }
+            // A whole season's rewards at once go home to the sea chest: in the backpack they refilled every slot as it was freed.
+            int stored = Built("chest") ? Inventory.Add(State.chest, r.id, r.n) : 0;
+            if (stored < r.n) GiveOrHold(r.id, r.n - stored);
         }
 
         public int SeasonPoints { get { SeasonCheck(); return State.seasonPts; } }
@@ -160,8 +167,9 @@ namespace LastTide.Core
             var r = premium ? Season.Premium[level] : Season.Free[level];
             if (!Fits(new[] { r })) { NoRoom(); return got; } // stays on the track until there's room
             (premium ? State.seasonPrem : State.seasonFree).Add(level);
+            bool twice = r.id.StartsWith("pet_") && OwnsPet(r.id.Substring(4));   // pays a chest instead (UnlockPet)
             Give(r.id, r.n);
-            got.Add(r);
+            got.Add(twice ? new ItemCount("gold_chest", 1) : r);
             Changed?.Invoke();
             return got;
         }

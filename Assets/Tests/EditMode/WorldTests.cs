@@ -168,6 +168,7 @@ namespace LastTide.Tests
         public void DoubloonsBuyOffersOnce()
         {
             var g = Fresh();
+            g.State.energy = 10;
             var o = World.Offers[0];
             Assert.AreEqual("Not enough doubloons", g.BuyBlocked(o));
             g.Give("doubloon", 100);

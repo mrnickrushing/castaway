@@ -14,7 +14,7 @@ namespace LastTide.Game
         static readonly string[] Tips =
         {
             "Walk into a green ring and the work happens: chop, mine, gather.",
-            "The night is dark and the boars are bold: rest by the fire to heal.",
+            "The night is dark and the boars are bold: rest in your shelter to heal.",
             "Your backpack drops where you fall. Go back for it!",
             "Cook meat at the campfire: raw food barely fills you.",
             "Energy refills while you rest. Plan voyages to make it count.",

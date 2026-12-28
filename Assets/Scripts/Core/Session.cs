@@ -111,6 +111,7 @@ namespace LastTide.Core
                 if (got > 0) { Gained?.Invoke(r.Output, got); Tally("craft", got); if (r.Station == "campfire") SetFlag("cooked"); }
                 // A weapon you just made goes in your hand, as one picked up does.
                 if (got > 0 && Content.Item(r.Output).Kind == ItemKind.Weapon && State.equipped < 0) AutoEquip();
+                if (got < j.count && _toldReady != j) { _toldReady = j; Toast?.Invoke(Content.NameOf(r.Output) + " ready: make room in your backpack"); }
                 j.count -= got;
                 if (j.count <= 0) { State.jobs.RemoveAt(i); Changed?.Invoke(); CheckQuests(); }
             }
@@ -123,6 +124,8 @@ namespace LastTide.Core
                 if (rain.stored >= Content.RainCap) rain.stamp = Now;
             }
         }
+
+        JobState _toldReady;   // the finished craft the player has been told is waiting for room
 
         static float Clamp(float v) { return v < 0 ? 0 : v > 100 ? 100 : v; }
 
@@ -192,7 +195,12 @@ namespace LastTide.Core
             return null;
         }
 
-        public float HarvestSeconds(string kind) { return Content.Nodes[kind].Seconds; }
+        public float HarvestSeconds(string kind)
+        {
+            var d = Content.Nodes[kind];
+            int slot = d.Needs == ToolUse.None ? -1 : ToolFor(d.Needs);
+            return d.Seconds * (slot >= 0 && State.backpack[slot].id.StartsWith("iron_") ? 0.7f : 1f);   // iron "bites deep" and "makes short work of rock"
+        }
 
         /// <summary>One harvest: items into the backpack, tool wear, the node used up a little.</summary>
         public bool Harvest(string key, string kind)
@@ -603,7 +611,7 @@ namespace LastTide.Core
         }
 
         /// <summary>Resting in the shelter heals quickly.</summary>
-        public void Rest(float dt) { State.health = Clamp(State.health + 6f * dt); }
+        public void Rest(float dt) { State.health = Clamp(State.health + 6f * RegenScale * dt); }
 
         /// <summary>Takes the flasks the rain catcher has collected.</summary>
         public int CollectRain()

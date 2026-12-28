@@ -140,8 +140,8 @@ namespace LastTide.Game
 
         /// <summary>Delete account couldn't reach the cloud copy (offline, or not signed in to Play Games): it is
         /// erased the first time the cloud can be reached, before anything else is written there.</summary>
-        public static void EraseLater(string whose) { PlayerPrefs.SetInt(ErasePref, 1); PlayerPrefs.SetString(EraseForPref, whose ?? ""); PlayerPrefs.Save(); }
-        const string EraseForPref = "cloud.erasefor";
+        public static void EraseLater(string whose) { PlayerPrefs.SetInt(ErasePref, 1); PlayerPrefs.SetString(EraseForPref, whose ?? ""); PlayerPrefs.SetString(EraseAtPref, (DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60).ToString(System.Globalization.CultureInfo.InvariantCulture)); PlayerPrefs.Save(); }
+        const string EraseForPref = "cloud.erasefor", EraseAtPref = "cloud.eraseat";
 
         static void FinishErase()
         {
@@ -159,7 +159,14 @@ namespace LastTide.Game
                     if (PlayCloud.PlayerId != whose) return;
                 }
             }
-            if (Meta() == null || Meta().Device != Me || !PlayerPrefs.HasKey(KnownPref)) { LTCloudRemove(SaveKey); LTCloudRemove(MetaKey); Commit("", true); }
+            var there = Meta(); double until;
+            if (there != null && double.TryParse(PlayerPrefs.GetString(EraseAtPref, ""), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out until) && there.SavedAt > until)
+            {
+                // Saved after the deletion, on another device: not the island that was to go. Nothing is owed any more.
+                PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseForPref); PlayerPrefs.Save();
+                return;
+            }
+            if (there == null || there.Device != Me || !PlayerPrefs.HasKey(KnownPref)) { LTCloudRemove(SaveKey); LTCloudRemove(MetaKey); Commit("", true); }
             if (!PlayCloud.Supported) { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseForPref); }   // Android: once Play has written it (Confirmed)
             PlayerPrefs.DeleteKey(FreshPref);
             PlayerPrefs.Save();
@@ -243,7 +250,9 @@ namespace LastTide.Game
         public static void StartOver()
         {
             PlayerPrefs.SetInt(StartOverPref, 1);
-            MarkSeen(Meta());   // ours may overwrite it
+            // Ours may write over a copy this device has already settled about; one it hasn't is still asked about.
+            var meta = Meta();
+            if (meta != null && Step(meta) == CloudStep.Upload) MarkSeen(meta); else if (meta != null) Fresh = true;
             PlayerPrefs.Save();
         }
 

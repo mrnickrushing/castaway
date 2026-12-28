@@ -226,7 +226,7 @@ namespace LastTide.Game
                     break;
                 case Tut.Meters:
                     targets = new[] { _healthText.rectTransform, (RectTransform)_healthFill.transform.parent, (RectTransform)_foodFill.transform.parent, (RectTransform)_waterFill.transform.parent };
-                    say = "Health, food and water. Keep them up: eat and drink from the <color=#FFD15C>BAG</color>, and rest by the fire to heal.";
+                    say = "Health, food and water. Keep them up: eat and drink from the <color=#FFD15C>BAG</color>, and rest in a shelter to heal.";
                     next = true; hand = false;
                     break;
                 case Tut.Craft:

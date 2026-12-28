@@ -133,6 +133,8 @@ namespace LastTide.Core
         public string pet;                  // companion at heel
         public double savedAt;              // real time (unix seconds) of the last save, for the iCloud copy
         public bool noReminders;            // the player turned reminder notifications off (settings)
+        public int piecesBest;              // the most building pieces that ever stood at once
+        public int settleDay;               // the local day events were last looked over
         public string postMat;              // the island material this trading post rotation offers
         public int bottleDay = -1;          // the last local day the beach's bottle was opened (Session.Tides)
 
@@ -161,6 +163,7 @@ namespace LastTide.Core
             if (grantedTx == null) grantedTx = new List<string>();
             if (pendingPurchases == null) pendingPurchases = new List<PendingPurchase>();
             if (paid == null) paid = new List<PaidItem>();
+            foreach (var m in pendingPurchases) if (m.known == null) m.known = new List<string>();
             if (gear == null) gear = new List<Slot>();
             while (gear.Count < 4) gear.Add(new Slot());
             if (pieces == null) pieces = new List<PieceState>();

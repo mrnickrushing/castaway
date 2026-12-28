@@ -30,6 +30,10 @@ namespace LastTide.Core
         public double startedAt;
         /// <summary>Payments for this product made since then that have been delivered.</summary>
         public int settled;
+        /// <summary>The store's payments for this product that were already on its list when BUY was tapped: whatever is new
+        /// after that is this one, however wrong the phone's clock is. (false: no list had been heard yet, the times decide.)</summary>
+        public bool listed;
+        public List<string> known = new List<string>();
     }
 
     /// <summary>A delivered payment, so an island that takes this one's place can be given what was paid for here.</summary>
@@ -73,7 +77,7 @@ namespace LastTide.Core
         public bool Owns(string productId) { return Flag("owned_" + productId); }
         public bool HasPendingPurchases { get { return State.pendingPurchases.Count > 0; } }
         /// <summary>How long after BUY a payment can still belong to that tap (seconds): Ask to Buy, slow cards.</summary>
-        public const double PendingFor = 2 * 86400;
+        public const double PendingFor = 3 * 86400;
         /// <summary>How far this phone's clock may be ahead of the store's.</summary>
         public const double PurchaseClockSlack = 900;
         /// <summary>What a second Season Pass pays instead: the doubloons the same money buys.</summary>
@@ -92,9 +96,11 @@ namespace LastTide.Core
 
         /// <summary>Records that BUY was tapped; save before the store opens. An earlier try that was never answered keeps
         /// its own marker: it may still have been charged.</summary>
-        public PendingPurchase BeginPurchase(string productId)
+        /// <param name="known">ids of this product's payments on the store's list now, or null when it hasn't been heard.</param>
+        public PendingPurchase BeginPurchase(string productId, IEnumerable<string> known = null)
         {
-            var m = new PendingPurchase { productId = productId, startedAt = RealNow() };
+            var m = new PendingPurchase { productId = productId, startedAt = RealNow(), listed = known != null };
+            if (known != null) m.known.AddRange(known);
             State.pendingPurchases.Add(m);
             return m;
         }
@@ -124,13 +130,13 @@ namespace LastTide.Core
             if (!string.IsNullOrEmpty(transactionId)) State.grantedTx.Add(transactionId);
             State.pendingPurchases.Remove(marker);
             if (marker != null) marker.settled++;
-            foreach (var m in State.pendingPurchases) if (m.productId == productId && paidAt >= m.startedAt - PurchaseClockSlack) m.settled++;
+            foreach (var m in State.pendingPurchases) if (m.productId == productId && Since(m, transactionId, paidAt)) m.settled++;
             if (!p.Consumable)
             {
                 if (Owns(productId)) return false;
                 SetFlag("owned_" + productId);
             }
-            else State.paid.Add(new PaidItem
+            State.paid.Add(new PaidItem
             {
                 productId = productId, transactionId = transactionId, startedAt = marker != null ? marker.startedAt : paidAt,
                 season = p.Perk == "season" && !SeasonPremium ? Math.Max(SeasonNumber, State.seasonNo) : 0,
@@ -140,6 +146,12 @@ namespace LastTide.Core
             Toast?.Invoke(p.Name + " is yours!");
             Changed?.Invoke();
             return true;
+        }
+
+        /// <summary>Could this payment have been made after the marker was set?</summary>
+        static bool Since(PendingPurchase m, string id, double paidAt)
+        {
+            return m.listed ? !m.known.Contains(id) : paidAt >= m.startedAt - PurchaseClockSlack;
         }
 
         /// <summary>Delivers a payment; a pass this season already has (paid twice, on two devices or late) pays doubloons.</summary>
@@ -166,9 +178,19 @@ namespace LastTide.Core
             var got = new List<string>();
             if (receipts == null) return got;   // no answer from the store: nothing lapses unseen
             var list = receipts.Where(r => !string.IsNullOrEmpty(r.ProductId)).ToList();
+            // Delivered under the buyer's own id while the store's list was behind: now that it is on the list, it is that one.
+            foreach (var x in State.paid.Where(x => RealNow() - x.startedAt < PendingFor && !list.Any(r => r.TransactionId == x.transactionId)))
+            {
+                var late = list.Where(r => r.ProductId == x.productId && !AlreadyGranted(r.TransactionId) && Math.Abs(r.PurchasedAt - x.startedAt) < PendingFor
+                    // nearer to it than to any tap still waiting for its payment
+                    && !State.pendingPurchases.Any(m => m.productId == x.productId && Math.Abs(r.PurchasedAt - m.startedAt) <= Math.Abs(r.PurchasedAt - x.startedAt))).OrderBy(r => Math.Abs(r.PurchasedAt - x.startedAt)).FirstOrDefault();
+                if (string.IsNullOrEmpty(late.TransactionId)) continue;
+                State.grantedTx.Add(late.TransactionId);
+                x.transactionId = late.TransactionId;
+            }
             foreach (var m in State.pendingPurchases.OrderByDescending(x => x.startedAt).ToList())   // the newest try takes the newest payment
             {
-                var paid = list.Where(r => r.ProductId == m.productId && r.PurchasedAt >= m.startedAt - PurchaseClockSlack && r.PurchasedAt <= m.startedAt + PendingFor).ToList();
+                var paid = list.Where(r => r.ProductId == m.productId && Since(m, r.TransactionId, r.PurchasedAt) && r.PurchasedAt <= m.startedAt + PendingFor).ToList();
                 var hit = paid.Where(r => !AlreadyGranted(r.TransactionId)).OrderByDescending(r => r.PurchasedAt).FirstOrDefault();
                 // Not charged (yet), or everything charged since has been delivered, perhaps under the store's other id.
                 if (hit.ProductId == null || paid.Count <= m.settled) continue;
@@ -189,7 +211,7 @@ namespace LastTide.Core
             RestoreNonConsumables(Catalog.Products.Where(p => old.flags.Contains("owned_" + p.Id)).Select(p => p.Id));
             if (newGame)
             {
-                State.coins += Math.Min(old.coins, old.paid.Count == 0 && old.grantedTx.Count > 0 ? old.coins : missing.Sum(x => x.coins));   // bought before payments were noted: all of them
+                State.coins += Math.Min(old.coins, old.grantedTx.Any(t => !old.paid.Any(x => x.transactionId == t)) ? old.coins : missing.Sum(x => x.coins));   // some bought before payments were noted: all of them
                 State.seasonPremium = Math.Max(State.seasonPremium, old.seasonPremium);
             }
             else
@@ -204,7 +226,9 @@ namespace LastTide.Core
             State.paid.AddRange(missing);
             State.grantedTx.AddRange(old.grantedTx.Except(State.grantedTx).ToList());
             State.pendingPurchases.AddRange(old.pendingPurchases.Where(m => !State.pendingPurchases.Any(x => x.productId == m.productId && x.startedAt == m.startedAt)
-                && !State.paid.Any(x => x.productId == m.productId && x.startedAt == m.startedAt)).ToList());
+                ).ToList());
+            // Delivered on one of the two islands: its marker, saved with the other, must not deliver it again.
+            State.pendingPurchases.RemoveAll(m => State.paid.Any(x => x.productId == m.productId && Math.Abs(x.startedAt - m.startedAt) < 1));
         }
 
         /// <summary>One-time products the account owns come back on a new device. Returns how many were restored.</summary>

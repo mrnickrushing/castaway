@@ -60,6 +60,8 @@ namespace LastTide.Core
             if (State.bottleDay > today + 1) State.bottleDay = today;
             if (State.takesDay > today + 1) State.takesDay = today;
             if (State.adDay > today + 1) State.adDay = today;
+            // A season not yet begun: back to the real one, whose premium pass counts again (a day's grace for time zones).
+            if (State.seasonNo > SeasonNumber && Season.EpochDay + (State.seasonNo - 1) * Season.Days > today + 1) State.seasonNo = SeasonNumber;
         }
 
         /// <summary>Tops energy up for the real time that has passed (also while the game was closed).</summary>
@@ -240,6 +242,7 @@ namespace LastTide.Core
         {
             if (Bought(o) >= o.Limit) return "Sold out";
             if (State.coins < o.Price) return "Not enough doubloons";
+            if (o.Energy > 0 && State.energy >= World.EnergyMax) return "Your energy is full: this would be wasted";
             if (!Fits(o.Items)) return "Make room in your backpack";
             return null;
         }

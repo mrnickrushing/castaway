@@ -68,8 +68,12 @@ namespace LastTide.Game
         public static bool Checking { get { return _checking >= 0; } }
 
         // A sign-in check with no answer is asked again (posts and writes stay held until one comes).
+        static float _readAgain;
+
         void Update()
         {
+            // The saved game couldn't be read (no signal at launch): asked again every minute, or nothing would be backed up.
+            if (SignedIn && _remote == null && !Checking && _loading < 0 && Time.unscaledTime > _readAgain) { _readAgain = Time.unscaledTime + 60; Load(); }
             // Not while the player is answering Play's own sign-in (that answer, under its own ticket, settles it).
             if (_checking < 0 || Time.unscaledTime - _checking <= GiveUp) return;
             if (_asked != null && Time.unscaledTime - _checking <= 5 * 60f) return;
@@ -152,7 +156,7 @@ namespace LastTide.Game
         {
             if (!Ready) return;
             _note = note ?? "";
-            _force |= force;
+            if (_dirty) _force |= force;   // only for what is being written now, not for some later save
             Flush();
         }
 

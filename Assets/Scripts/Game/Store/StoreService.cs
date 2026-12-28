@@ -19,6 +19,8 @@ namespace LastTide.Game
         void Restore(Action<int> done);
         /// <summary>The account's one-time transactions, for <see cref="Session.ReconcilePurchases"/> (null if unavailable).</summary>
         void Receipts(Action<List<StoreReceipt>> done);
+        /// <summary>Ids on the store's list of this product's payments as last heard, or null if it hasn't been.</summary>
+        IEnumerable<string> Known(string productId);
         /// <summary>Ties purchases to a signed-in account (Sign in with Apple user id), or null to go anonymous.</summary>
         void Identify(string appUserId);
     }
@@ -71,7 +73,7 @@ namespace LastTide.Game
             if (refused != null) { if (done != null) done(false, refused); return; }
             // Offline nothing can be charged, and a marker left behind could later take a purchase made on another device for this one.
             if (Application.internetReachability == NetworkReachability.NotReachable) { if (done != null) done(false, "No internet connection. Connect and try again."); return; }
-            var marker = G.Session.BeginPurchase(productId);
+            var marker = G.Session.BeginPurchase(productId, Current.Known(productId));
             if (!GameRoot.Instance.SaveSurely())
             {
                 // Without the marker on disk, a charge followed by a crash could never be delivered: don't open checkout.
@@ -156,6 +158,7 @@ namespace LastTide.Game
         }
 
         public void Restore(Action<int> done) { done(0); }
+        public IEnumerable<string> Known(string productId) { return null; }
         public void Receipts(Action<List<StoreReceipt>> done) { done(new List<StoreReceipt>()); }
         public void Identify(string appUserId) { }
     }
@@ -212,10 +215,13 @@ namespace LastTide.Game
 
         static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
+        static List<StoreReceipt> _list;   // as last heard, for the account signed in now
+        public IEnumerable<string> Known(string productId) { return _list == null || Switching ? null : _list.Where(r => r.ProductId == productId).Select(r => r.TransactionId).ToList(); }
+
         static List<StoreReceipt> ToReceipts(Purchases.CustomerInfo info)
         {
             if (info == null || info.NonSubscriptionTransactions == null) return null;
-            return info.NonSubscriptionTransactions.Where(t => t != null)
+            return _list = info.NonSubscriptionTransactions.Where(t => t != null)
                 .Select(t => new StoreReceipt(t.ProductIdentifier, t.TransactionIdentifier, (t.PurchaseDate - Epoch).TotalSeconds)).ToList();
         }
 
@@ -304,6 +310,7 @@ namespace LastTide.Game
             _tide++;
             if (_switching) return;
             _switching = Switching = true;
+            _list = null;
             Action after = () => { _switching = Switching = false; if (_wanted != appUserId) Identify(_wanted); };
             if (!string.IsNullOrEmpty(appUserId))
                 _purchases.LogIn(appUserId, (info, created, error) =>

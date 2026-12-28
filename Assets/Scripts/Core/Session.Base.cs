@@ -293,7 +293,9 @@ namespace LastTide.Core
             int lv = Level(r.Station);
             if (lv == 0) return r.Station == "furnace" ? "Build a furnace first" : "Build the " + Content.Builds[r.Station].Name.ToLower() + " first";
             if (lv < r.MinLevel) return "Needs " + StationName(r.Station) + " level " + r.MinLevel;
-            if (Job(r.Station) != null) return r.Station == "hand" ? "Your hands are busy: wait for this one" : "The " + StationName(r.Station).ToLower() + " is busy";
+            var job = Job(r.Station);
+            if (job != null && job.doneAt <= Now) return Content.NameOf(Content.Recipes[job.recipe].Output) + " ready: make room in your backpack";
+            if (job != null) return r.Station == "hand" ? "Your hands are busy: wait for this one" : "The " + StationName(r.Station).ToLower() + " is busy";
             return Short(r.Inputs, qty);
         }
 
@@ -376,7 +378,8 @@ namespace LastTide.Core
             var p = new PieceState { id = id, i = i, j = j, rot = d.Kind == PieceKind.Edge ? rot & 1 : rot & 3 };
             for (int k = 0; k < d.Slots; k++) p.slots.Add(new Slot());
             State.pieces.Add(p);
-            AddXp(3);
+            // Experience for a camp that grows, not for putting the same torch up and down.
+            if (State.pieces.Count > State.piecesBest) { State.piecesBest = State.pieces.Count; AddXp(3); }
             SetFlag("built_piece");
             Changed?.Invoke();
             CheckQuests();
@@ -404,7 +407,8 @@ namespace LastTide.Core
 
         public bool Ultra { get { return Owns("lasttide.ultra"); } }
 
-        public bool Completed(int questIndex) { return questIndex < State.quest; }
+        /// <summary>The last step ("the islands are yours") has nothing left to do: its reward is due on reaching it.</summary>
+        public bool Completed(int questIndex) { return questIndex < State.quest || (questIndex == State.quest && questIndex == Quests.All.Count - 1); }
         public bool Claimed(Quest q) { return Flag("claim_" + q.Id); }
         public bool ClaimedUltra(Quest q) { return Flag("claimu_" + q.Id); }
 
@@ -414,7 +418,7 @@ namespace LastTide.Core
             get
             {
                 int n = 0;
-                for (int i = 0; i < State.quest && i < Quests.All.Count; i++)
+                for (int i = 0; i < Quests.All.Count && Completed(i); i++)
                 {
                     var q = Quests.All[i];
                     if (!Claimed(q)) n++;
@@ -447,7 +451,7 @@ namespace LastTide.Core
         public int ClaimAll()
         {
             int n = 0;
-            for (int i = 0; i < State.quest && i < Quests.All.Count; i++) if (Claim(i)) n++;
+            for (int i = 0; i < Quests.All.Count && Completed(i); i++) if (Claim(i)) n++;
             return n;
         }
     }

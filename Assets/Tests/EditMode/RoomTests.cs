@@ -83,6 +83,7 @@ namespace LastTide.Tests
         public void TradingPostWontSellWhatDoesntFit()
         {
             var g = Fresh();
+            g.State.energy = 10;
             var o = World.Offers.First(x => x.Items.Any(i => i.id != "doubloon"));
             g.State.coins = 100000;
             Fill(g);
