@@ -93,6 +93,8 @@ namespace LastTide.Game
             return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
         }
 
+        public bool RadioOpen { get { return _radioOpen; } }
+
         /// <summary>Closed while standing at it: it stays closed until the castaway walks away, and the BAG opens meanwhile.</summary>
         void CloseRadio()
         {

@@ -164,6 +164,7 @@ namespace LastTide.Game
             Guard("arrow", () => GuideArrow.Create(transform));
             Guard("sound", () => { Sfx.Init(transform); Sfx.Muted = state.muted; });
             Guard("store", Store.Reconcile);
+            if (state.sceneStep == 0) state.sceneStep = state.quest + 1;   // before the guide moves on: scenes from here are owed
             Guard("quests", G.Session.CheckQuests);
             // Closed the app mid-journey: open on the map to finish it.
             Guard("journey", () => { if (state.travel != null && Hud.Instance != null) Hud.Instance.OpenMap(); });
@@ -444,9 +445,9 @@ namespace LastTide.Game
             var bed = G.Session.AtHome ? G.Session.Bed : null;
             if (bed != null)
             {
-                // Beside the bed, the nearest place with room to stand: between it and a wall he was wedged in for good.
+                // Beside the bed, the nearest place with room to stand (between it and a wall he was wedged in for good); a bed
+                // walled in on every side leaves the shelter or the beach.
                 Quaternion r; Vector3 at; CampGrid.Pose(bed, out at, out r);
-                p = at + r * new Vector3(1.15f, 0, 0);
                 bool found = false;
                 foreach (float far in new[] { 1.15f, 2.4f, 3.2f, 4.5f })
                     for (int q = 0; q < 4 && !found; q++)

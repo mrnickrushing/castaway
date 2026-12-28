@@ -112,7 +112,7 @@ namespace LastTide.Game
                     var f = Tides.Feats[k]; bool earned = f.Earned(s), claimed = s.FeatClaimed(f);
                     var row = UIKit.Card("Feat", _journalBody, Color.white).rectTransform;
                     row.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2((k / 7) * 860, top - (k % 7) * 98), new Vector2(840, 88));
-                    var name = UIKit.Label("Name", row, f.Name + "\n<size=22><color=#FFFFFF99>" + f.How + "</color></size>", 30, earned ? Color.white : dim, TextAnchor.MiddleLeft, false);
+                    var name = UIKit.Label("Name", row, f.Name + "\n<size=28><color=#FFFFFFB0>" + f.How + "</color></size>", 30, earned ? Color.white : dim, TextAnchor.MiddleLeft, false);
                     name.supportRichText = true; name.rectTransform.Fill(); name.rectTransform.offsetMin = new Vector2(24, 0); name.rectTransform.offsetMax = new Vector2(-300, 0);
                     if (earned && !claimed)
                     {

@@ -180,7 +180,7 @@ namespace LastTide.Game
                 case "tune":
                     var keeper = World.Signals.First(x => x.Id == "keeper");
                     if (s.State.level < keeper.Level) LevelTo(keeper.Level, "radio signal");
-                    if (!s.Heard(keeper)) { s.Tune(keeper); Log("tuned the radio to " + keeper.Freq); }
+                    if (!s.Heard(keeper)) { s.Tune(keeper); Log("tuned the radio to " + keeper.Freq); if (Hud.Instance.RadioOpen) Hud.Instance.Back(); }
                     return;
                 case "keeper": if (!Rescue("keeper")) return; break;
                 case "pier": if (!Rescue("fisher")) return; break;
@@ -221,7 +221,7 @@ namespace LastTide.Game
             var s = G.Session;
             var d = World.Signals.First(x => x.Id == sig);
             if (s.State.level < d.Level) LevelTo(d.Level, "signal " + sig);
-            if (!s.Heard(d)) { s.Tune(d); Log("tuned the radio to " + d.Npc); }
+            if (!s.Heard(d)) { s.Tune(d); Log("tuned the radio to " + d.Npc); if (Hud.Instance.RadioOpen) Hud.Instance.Back(); }
             var missing = GuideArrow.RescueMissing(s.CurrentQuest);
             if (missing.Count == 0) return Be(d.Location);
             if (_questT > 150) { foreach (var c in d.Need) Need(c.id, c.n, d.Npc + " needs it (gathering too slow)"); return false; }

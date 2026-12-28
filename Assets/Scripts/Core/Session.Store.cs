@@ -205,8 +205,9 @@ namespace LastTide.Core
         /// there comes along, with payments still waiting for approval. A new game gets the bought doubloons not yet spent.</summary>
         public void CarryPurchases(GameState old, bool newGame)
         {
+            // The same payment by its id, or by the moment BUY was tapped (its id changes once the store's list catches up).
             var missing = old.paid.Where(x => !State.paid.Any(y => y.productId == x.productId
-                && (!string.IsNullOrEmpty(x.transactionId) ? y.transactionId == x.transactionId : y.startedAt == x.startedAt))
+                && ((!string.IsNullOrEmpty(x.transactionId) && y.transactionId == x.transactionId) || Math.Abs(y.startedAt - x.startedAt) < 1))
                 && (newGame || !AlreadyGranted(x.transactionId))).ToList();
             RestoreNonConsumables(Catalog.Products.Where(p => old.flags.Contains("owned_" + p.Id)).Select(p => p.Id));
             if (newGame)

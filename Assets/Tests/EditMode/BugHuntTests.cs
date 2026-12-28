@@ -251,8 +251,13 @@ namespace LastTide.Tests
             g.GrantPurchase(Pouch, "store-id", g.BeginPurchase(Pouch));  // the list was behind
             TestGame.Now += 60;
             g.BeginPurchase(Pouch);                                       // tried again, failed
+            var cloud = new Session(GameState.New()) { RealNow = () => TestGame.Now };
+            cloud.CarryPurchases(g.State, false);                         // the cloud's copy from before the list caught up
+            int there = cloud.State.coins;
             Assert.IsEmpty(g.ReconcilePurchases(new[] { R("list-id", TestGame.Now - 60) }));
             Assert.AreEqual(coins + 120, g.State.coins);
+            cloud.CarryPurchases(g.State, false);
+            Assert.AreEqual(there, cloud.State.coins, "known by the tap, whatever its id");
         }
 
         [Test]

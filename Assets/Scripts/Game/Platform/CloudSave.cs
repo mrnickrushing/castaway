@@ -140,8 +140,9 @@ namespace LastTide.Game
 
         /// <summary>Delete account couldn't reach the cloud copy (offline, or not signed in to Play Games): it is
         /// erased the first time the cloud can be reached, before anything else is written there.</summary>
-        public static void EraseLater(string whose) { PlayerPrefs.SetInt(ErasePref, 1); PlayerPrefs.SetString(EraseForPref, whose ?? ""); PlayerPrefs.SetString(EraseAtPref, (DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60).ToString(System.Globalization.CultureInfo.InvariantCulture)); PlayerPrefs.Save(); }
+        public static void EraseLater(string whose) { PlayerPrefs.SetInt(ErasePref, 1); PlayerPrefs.SetString(EraseForPref, whose ?? ""); PlayerPrefs.SetString(EraseAtPref, Math.Max(_erasing, DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60).ToString(System.Globalization.CultureInfo.InvariantCulture)); PlayerPrefs.Save(); }
         const string EraseForPref = "cloud.erasefor", EraseAtPref = "cloud.eraseat";
+        static double _erasing;   // saved-at of the copy being deleted
 
         static void FinishErase()
         {
@@ -270,15 +271,17 @@ namespace LastTide.Game
         public static bool Erase()
         {
             bool done = Available;
+            var last = Meta();
+            _erasing = Math.Max(Seen, last != null ? last.SavedAt : 0);   // the clock that stamped it may have been fast
             if (done) { LTCloudRemove(SaveKey); LTCloudRemove(MetaKey); Commit("", true); }
             PlayerPrefs.DeleteKey(FreshPref);
             PlayerPrefs.DeleteKey(SeenPref);
             PlayerPrefs.DeleteKey(SeenSeqPref);
             PlayerPrefs.DeleteKey(PushedPref);
             PlayerPrefs.DeleteKey(KnownPref); PlayerPrefs.DeleteKey(BeforePref); PlayerPrefs.DeleteKey(OwnerPref);
-            // Android: asked for, but only gone once Play says so: it stays owed until then (Confirmed). An iPhone without
-            // iCloud has no cloud copy to erase.
-            return !PlayCloud.Supported;
+            // Android: asked for, but only gone once Play says so: it stays owed until then (Confirmed). An iPhone signed
+            // out of iCloud owes it too: a copy from before may still be there when it signs in again.
+            return done && !PlayCloud.Supported;
         }
 
         static string Pack(string json)
