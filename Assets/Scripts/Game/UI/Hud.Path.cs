@@ -81,7 +81,7 @@ namespace LastTide.Game
             // The steps and their rewards, rows large enough to tap; a long chapter scrolls.
             // Column heads first: which rewards are free and which are the Ultra pass's.
             const float head = 46, freeX = -590, ultraX = -440;
-            float y = head, rowH = Mathf.Clamp((_pathBody.rect.height - 110 - head) / Mathf.Max(1, end - start), 92, 120), tile = rowH - 20;
+            float y = head, rowH = Mathf.Clamp((_pathBody.rect.height - 110 - head) / Mathf.Max(1, end - start), 92, 120), tile = 72;   // two Ultra chips end where CLAIM begins
             // A phone's wide canvas has room to spare: give it to the step names (rewards stay on the right) so the
             // larger type keeps each step on one line.
             float rowW = 1060 + (UIKit.Phone ? Mathf.Max(0, _pathBody.rect.width - 1700) : 0);
