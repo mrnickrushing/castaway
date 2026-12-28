@@ -24,7 +24,8 @@ namespace LastTide.Game
         bool _recipeList;
         RectTransform _weaponSlot;
         string _weaponShown = "-";
-        const float Cell = 128;
+        /// <summary>An inventory tile: as large as the screen and the number of rows allow (<see cref="FitInventory"/>).</summary>
+        float Cell = 128;
 
         bool InvOpen { get { return _bagOpen || _station != null; } }
 
@@ -33,9 +34,11 @@ namespace LastTide.Game
         /// sneak; a row of small menu buttons along the bottom; AUTO beside the stick. Top right: gift and settings by
         /// the minimap, the map under it.
         /// </summary>
+        static readonly Color Disc = new Color(0.05f, 0.19f, 0.22f, 0.94f), Brass = new Color(1f, 0.8f, 0.3f, 0.9f);
+
         void BuildButtons(RectTransform safe)
         {
-            ActionButton(safe, "hand", new Vector2(-190, 70), 180, () => Player.Instance.Interact(), new Color(0.08f, 0.24f, 0.26f, 0.9f));
+            _handBtn = ActionButton(safe, "hand", new Vector2(-190, 70), 180, () => Player.Instance.Interact(), new Color(0.08f, 0.24f, 0.26f, 0.9f));
             _weaponSlot = ActionButton(safe, null, new Vector2(-120, 290), 160, () => Player.Instance.Attack(), new Color(0.08f, 0.1f, 0.1f, 0.6f));
             _weaponRing = UIKit.Img("Cooldown", _weaponSlot, UIKit.RingSprite, new Color(1, 1, 1, 0.8f));
             _weaponRing.rectTransform.Fill(-4);
@@ -50,59 +53,65 @@ namespace LastTide.Game
             float x = -420;
             foreach (var (sym, label, act) in new (string, string, System.Action)[] { ("pack", "BAG", ToggleBag), ("craft", "CRAFT", () => OpenBlueprints()), ("build", "BUILD", () => EnterBuild()), ("path", "PATH", () => OpenPath()) })
             {
-                var b = UIKit.Button(label, safe, null, new Color(0, 0, 0, 0), act);
+                // Solid discs in a brass rim, like the season's and the chest's: bare white icons vanished over grass and sand.
+                var b = UIKit.Button(label, safe, null, Disc, act);
+                b.GetComponent<Image>().sprite = UIKit.Circle; b.GetComponent<Image>().type = Image.Type.Simple;
                 var rt = (RectTransform)b.transform;
-                rt.Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(x, 22), new Vector2(96, 96));
-                var ic = UIKit.Img("Icon", b.transform, UIKit.Symbol(sym), new Color(0.88f, 0.9f, 0.88f)); ic.rectTransform.Fill(18);
-                ic.rectTransform.offsetMin = new Vector2(24, 30); ic.rectTransform.offsetMax = new Vector2(-24, -8);
+                rt.Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(x, 26), new Vector2(104, 104));
+                UIKit.Img("Ring", rt, UIKit.RingSprite, Brass).rectTransform.Fill(1);
+                var ic = UIKit.Img("Icon", b.transform, UIKit.Symbol(sym), new Color(1f, 0.96f, 0.86f));
+                ic.rectTransform.Fill(); ic.rectTransform.offsetMin = new Vector2(26, 32); ic.rectTransform.offsetMax = new Vector2(-26, -20);
                 // The guide and Help name these buttons ("tap CRAFT"), so each carries its name under the icon.
-                var cap = UIKit.Label("Caption", b.transform, label, 20, new Color(0.88f, 0.9f, 0.88f), TextAnchor.LowerCenter);
+                var cap = UIKit.Label("Caption", b.transform, label, 24, Color.white, TextAnchor.LowerCenter);
                 cap.rectTransform.anchorMin = new Vector2(0, 0); cap.rectTransform.anchorMax = new Vector2(1, 0); cap.rectTransform.pivot = new Vector2(0.5f, 0);
-                cap.rectTransform.anchoredPosition = new Vector2(0, 2); cap.rectTransform.sizeDelta = new Vector2(12, 26); // a fixed strip: phones can't grow it over the icon
-                UIKit.Outlined(cap, 1.5f);
+                cap.rectTransform.anchoredPosition = new Vector2(0, -10); cap.rectTransform.sizeDelta = new Vector2(12, 30); // a fixed strip: phones can't grow it over the icon
+                UIKit.Outlined(cap, 2f);
                 if (label == "BUILD") _buildButton = rt;
                 if (label == "PATH") _pathBadge = Badge(rt);
                 if (label == "BAG") BagWarning(rt);
-                x -= 104;
+                x -= 118;
             }
 
             // Top right: the season and events, gift, settings and the map.
-            var season = UIKit.Button("Season", safe, null, new Color(0.08f, 0.1f, 0.1f, 0.6f), () => OpenSeason());
+            var season = UIKit.Button("Season", safe, null, Disc, () => OpenSeason());
             season.GetComponent<Image>().sprite = UIKit.Circle; season.GetComponent<Image>().type = Image.Type.Simple;
             var srt = (RectTransform)season.transform;
             srt.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-430, -20), new Vector2(96, 96));
-            var sring = UIKit.Img("Ring", srt, UIKit.RingSprite, new Color(1f, 0.8f, 0.3f, 0.9f)); sring.rectTransform.Fill(2);
+            var sring = UIKit.Img("Ring", srt, UIKit.RingSprite, Brass); sring.rectTransform.Fill(2);
             var si = UIKit.Img("I", srt, UIKit.Symbol("season"), Color.white); si.rectTransform.Fill(18);
             _seasonBadge = Badge(srt);
             // The trading post: the painted treasure chest on a round backing like the season button's.
-            var gift = UIKit.Button("Gift", safe, null, new Color(0.08f, 0.1f, 0.1f, 0.6f), OpenOffers);
+            var gift = UIKit.Button("Gift", safe, null, Disc, OpenOffers);
             gift.GetComponent<Image>().sprite = UIKit.Circle; gift.GetComponent<Image>().type = Image.Type.Simple;
             _later.Add(srt.gameObject); _later.Add(gift.gameObject);
             // The journal, under the season: island pages and feats, with a count of what's waiting to be claimed.
-            var journal = UIKit.Button("Journal", safe, null, new Color(0.08f, 0.1f, 0.1f, 0.6f), OpenJournal);
+            var journal = UIKit.Button("Journal", safe, null, Disc, OpenJournal);
             journal.GetComponent<Image>().sprite = UIKit.Circle; journal.GetComponent<Image>().type = Image.Type.Simple;
             var jrt = (RectTransform)journal.transform;
             jrt.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-436, -126), new Vector2(84, 84));
-            var jring = UIKit.Img("Ring", jrt, UIKit.RingSprite, new Color(1f, 0.8f, 0.3f, 0.9f)); jring.rectTransform.Fill(2);
+            var jring = UIKit.Img("Ring", jrt, UIKit.RingSprite, Brass); jring.rectTransform.Fill(2);
             var ji = UIKit.Img("I", jrt, UIKit.Symbol("check"), Color.white); ji.rectTransform.Fill(20);
             _journalBadge = Badge(jrt);
             _later.Add(jrt.gameObject);
             ((RectTransform)gift.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-330, -24), new Vector2(84, 84));
-            var gring = UIKit.Img("Ring", gift.transform, UIKit.RingSprite, new Color(1f, 0.8f, 0.3f, 0.9f)); gring.rectTransform.Fill(2);
+            var gring = UIKit.Img("Ring", gift.transform, UIKit.RingSprite, Brass); gring.rectTransform.Fill(2);
             var chest = UIKit.ItemArt("gold_chest");
             var gi = UIKit.Img("I", gift.transform, chest ?? UIKit.Symbol("gift"), chest != null ? Color.white : new Color(1f, 0.85f, 0.4f));
             gi.preserveAspect = true; gi.rectTransform.Fill(chest != null ? 10 : 18);
-            var gear = UIKit.Button("Settings", safe, null, new Color(0, 0, 0, 0), () => OpenHelp(2));
+            var gear = UIKit.Button("Settings", safe, null, new Color(0.05f, 0.19f, 0.22f, 0.6f), () => OpenHelp(2));
+            gear.GetComponent<Image>().sprite = UIKit.Circle; gear.GetComponent<Image>().type = Image.Type.Simple;
             ((RectTransform)gear.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-330, -110), new Vector2(80, 80));
-            var ge = UIKit.Img("I", gear.transform, UIKit.Symbol("gear"), Color.white); ge.rectTransform.Fill(8);
-            var help = UIKit.Button("Help", safe, "?", new Color(0, 0, 0, 0), () => OpenHelp(), 56);
+            var ge = UIKit.Img("I", gear.transform, UIKit.Symbol("gear"), Color.white); ge.rectTransform.Fill(14);
+            var help = UIKit.Button("Help", safe, "?", new Color(0.05f, 0.19f, 0.22f, 0.6f), () => OpenHelp(), 52);
+            help.GetComponent<Image>().sprite = UIKit.Circle; help.GetComponent<Image>().type = Image.Type.Simple;
             ((RectTransform)help.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-330, -200), new Vector2(80, 80));
-            RoundButton(safe, "map", "MAP", new Color(0.2f, 0.32f, 0.38f, 0.95f), OpenMap, new Vector2(-40, -400), 110, top: true);
+            RoundButton(safe, "map", "MAP", Disc, OpenMap, new Vector2(-40, -400), 110, top: true);
+            var mring = UIKit.Img("Ring", safe.Find("MAP"), UIKit.RingSprite, Brass); mring.rectTransform.Fill(1);
             BuildMinimap(safe);
         }
 
         Image _weaponRing;
-        RectTransform _targetBtn, _sneakBtn, _autoBtn;
+        RectTransform _handBtn, _targetBtn, _sneakBtn, _autoBtn;
 
         RectTransform ActionButton(RectTransform parent, string sym, Vector2 pos, float size, System.Action act, Color c)
         {
@@ -162,12 +171,9 @@ namespace LastTide.Game
             UIKit.Sheet(_inv);
             _inv.Fill();
             _inv.GetComponent<Image>().raycastTarget = true;
-            var head = UIKit.Img("Pack", _inv, UIKit.Symbol("pack"), new Color(0.85f, 0.85f, 0.8f));
-            head.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(230, -38), new Vector2(62, 62));
-            var title = UIKit.Label("Title", _inv, "INVENTORY", 48, new Color(0.9f, 0.9f, 0.85f), TextAnchor.MiddleLeft, false);
-            title.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(305, -38), new Vector2(400, 62));
+            UIKit.Title(_inv, "BACKPACK");
             var coinBox = UIKit.Img("Coins", _inv, null, new Color(0, 0, 0, 0.25f)).rectTransform;
-            coinBox.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(720, -40), new Vector2(300, 60));
+            coinBox.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(650, -30), new Vector2(300, 60));
             UIKit.ItemIcon(UIKit.Rect("Coin", coinBox).Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(4, 0), new Vector2(64, 64)), "doubloon", 64);
             _invCoins = UIKit.Label("N", coinBox, "0", 36, Color.white, TextAnchor.MiddleLeft, false);
             _invCoins.rectTransform.Fill(); _invCoins.rectTransform.offsetMin = new Vector2(80, 0);
@@ -185,7 +191,7 @@ namespace LastTide.Game
                 var b = UIKit.Button(labels[i], _invButtons, labels[i], i == 2 ? new Color(0.15f, 0.45f, 0.45f) : new Color(0.33f, 0.35f, 0.33f), acts[i], 38);
                 ((RectTransform)b.transform).Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(i * 205, 0), new Vector2(190, 84));
             }
-            _invSide = UIKit.Img("Side", _inv, null, new Color(0.14f, 0.16f, 0.15f, 1)).rectTransform;
+            _invSide = UIKit.Card("Side", _inv, Color.white).rectTransform;
             _invSide.anchorMin = new Vector2(0, 0); _invSide.anchorMax = new Vector2(1, 1);
             _invSide.offsetMin = new Vector2(1080, 130); _invSide.offsetMax = new Vector2(-240, -110);
             var x = UIKit.Button("Close", _inv, "X", new Color(0, 0, 0, 0), CloseAll, 80);
@@ -314,6 +320,7 @@ namespace LastTide.Game
             if (open)
             {
                 _invCoins.text = s.State.coins.ToString();
+                FitInventory();
                 InvGrid();
                 InvGear();
                 Clear(_invSide);
@@ -333,7 +340,7 @@ namespace LastTide.Game
                 if (w != null) UIKit.ItemIcon(holder, w, 120);
                 else { var f = UIKit.Label("Fists", holder, "FISTS", 28, UIKit.Sand, TextAnchor.MiddleCenter); f.rectTransform.Fill(); }
             }
-            _buildButton.gameObject.SetActive(s.AtHome);
+            _buildButton.gameObject.SetActive(s.AtHome && (_returning || QuestPast("shelter")));
             int claim = s.Claimable;
             _pathBadge.transform.parent.gameObject.SetActive(claim > 0);
             _pathBadge.text = claim > 9 ? "9+" : claim.ToString();
@@ -342,6 +349,20 @@ namespace LastTide.Game
         }
 
         // ------------------------------------------------------------------ the left: clothes, pockets, backpack
+
+        void FitInventory()
+        {
+            // Rows down (pockets, then the backpack) and six tiles across (clothes and five), leaving the side card at least 700.
+            int rows = 1 + (G.Session.State.backpack.Count - Content.PocketSlots + 4) / 5;
+            float w = _root.rect.width, h = _root.rect.height - 290 - (G.Session.State.waiting.Count > 0 ? 60 : 0);
+            Cell = Mathf.Floor(Mathf.Clamp(Mathf.Min(h / rows, (w - 1126) / 6), 104, 176));
+            _invGear.sizeDelta = new Vector2(Cell, 4 * Cell);
+            float x = 126 + Cell;
+            _invGrid.anchoredPosition = new Vector2(x, _invGrid.anchoredPosition.y);
+            _invGrid.sizeDelta = new Vector2(5 * Cell, _invGrid.sizeDelta.y);
+            _invButtons.anchoredPosition = new Vector2(x, _invButtons.anchoredPosition.y);
+            _invSide.offsetMin = new Vector2(x + 5 * Cell + 44, 130);
+        }
 
         void InvGrid()
         {
@@ -393,13 +414,12 @@ namespace LastTide.Game
 
         RectTransform SlotCell(RectTransform parent, Slot sl, Vector2 at, float size, bool selected, bool held, System.Action tap, bool quest = false)
         {
-            var b = UIKit.Button("Slot", parent, null, selected ? new Color(0.15f, 0.5f, 0.5f) : held ? new Color(0.3f, 0.45f, 0.25f) : new Color(0.12f, 0.13f, 0.12f), tap);
+            var b = UIKit.Button("Slot", parent, null, sl == null || sl.Empty ? new Color(1, 1, 1, 0.55f) : selected ? UIKit.Picked : held ? UIKit.InHand : Color.white, tap);
             var rt = (RectTransform)b.transform;
             rt.Place(new Vector2(0, 1), new Vector2(0, 1), at, new Vector2(size, size));
             var bi = b.GetComponent<Image>();
-            bi.sprite = null;
-            // A plain slot is a canvas card with a brass edge; the picked one and the one in hand stay solid colour.
-            if (!selected && !held && UIKit.Kit("card") != null) { bi.sprite = UIKit.Kit("card"); bi.type = Image.Type.Sliced; bi.color = Color.white; }
+            // Something on a sand tile (gold when picked, green when in hand); an empty place is only an outline.
+            bi.sprite = UIKit.Kit(sl == null || sl.Empty ? "card" : "slot"); bi.type = Image.Type.Sliced;
             if (sl == null || sl.Empty) return rt;
             UIKit.ItemIcon(b.transform, sl.id, size * 0.78f);
             var d = Content.Item(sl.id);
@@ -437,12 +457,12 @@ namespace LastTide.Game
                 var rt = SlotCell(_invGear, sl, new Vector2(0, -g * Cell), Cell - 6, false, false, () => { if (s.TakeOff(slot)) Sfx.Play("click"); });
                 if (sl.Empty)
                 {
-                    var t = UIKit.Label("Name", rt, names[g], 22, new Color(1, 1, 1, 0.35f), TextAnchor.MiddleCenter, false);
+                    var t = UIKit.Label("Name", rt, names[g], 22, new Color(1, 1, 1, 0.6f), TextAnchor.MiddleCenter, false);
                     t.rectTransform.Fill();
                 }
             }
             var armor = UIKit.Label("Armor", _invGear, "ARMOR " + s.Armor, 24, UIKit.Sand, TextAnchor.UpperCenter, false);
-            armor.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(-20, -4 * Cell - 10), new Vector2(160, 40));
+            armor.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -4 * Cell - 6), new Vector2(Cell, 40));
         }
 
         // ------------------------------------------------------------------ the right: item, storage, station
@@ -478,7 +498,8 @@ namespace LastTide.Game
             var sl = s.State.backpack[_sel];
             var d = Content.Item(sl.id);
             var icon = UIKit.Rect("Icon", _invSide).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -30), new Vector2(220, 220));
-            UIKit.ItemIcon(icon, sl.id, 220);
+            UIKit.Slot("Tile", icon).rectTransform.Fill();
+            UIKit.ItemIcon(icon, sl.id, 180);
             var name = UIKit.Label("Name", _invSide, d != null ? d.Name.ToUpper() : sl.id, 46, Color.white, TextAnchor.UpperCenter);
             name.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -262), new Vector2(560, 60));
             var lines = new List<string>();
@@ -566,7 +587,7 @@ namespace LastTide.Game
             var ar = UIKit.Label("A", choose.transform, _recipeList ? "v" : ">", 36, UIKit.Amber, TextAnchor.MiddleRight);
             ar.rectTransform.Fill(); ar.rectTransform.offsetMax = new Vector2(-20, 0);
             var area = UIKit.Rect("Area", _invSide);
-            area.anchorMin = Vector2.zero; area.anchorMax = Vector2.one; area.offsetMin = new Vector2(20, 120); area.offsetMax = new Vector2(-20, -160);
+            area.anchorMin = Vector2.zero; area.anchorMax = Vector2.one; area.offsetMin = new Vector2(20 + Mathf.Max(0, (_invSide.rect.width - 620) / 2), 120); area.offsetMax = new Vector2(-20, -160);
             var recipes = Content.Recipes.Values.Where(r => r.Station == station && s.Knows(r.Id)).ToList();
             if (_recipeList || _recipe == null)
             {
@@ -575,8 +596,9 @@ namespace LastTide.Game
                     var r = recipes[i];
                     string id = r.Id;
                     bool ok = s.Level(station) >= r.MinLevel;
-                    var cell = UIKit.Button("Recipe", area, null, id == _recipe ? new Color(0.15f, 0.5f, 0.5f) : new Color(0.12f, 0.13f, 0.12f), () => { _recipe = id; _qty = 1; _recipeList = false; _dirty = true; });
+                    var cell = UIKit.Button("Recipe", area, null, id == _recipe ? UIKit.Picked : ok ? Color.white : UIKit.Faded, () => { _recipe = id; _qty = 1; _recipeList = false; _dirty = true; });
                     ((RectTransform)cell.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2((i % 5) * 116, -(i / 5) * 116), new Vector2(110, 110));
+                    cell.GetComponent<Image>().sprite = UIKit.Kit("slot");
                     UIKit.ItemIcon(cell.transform, r.Output, 86);
                     if (!ok) { var lk = UIKit.Label("Lv", cell.transform, "LVL " + r.MinLevel, 22, UIKit.Red, TextAnchor.UpperRight); lk.rectTransform.Fill(4); }
                 }
@@ -589,7 +611,7 @@ namespace LastTide.Game
             {
                 var c = rec.Inputs[i];
                 int have = s.Count(c.id), need = c.n * _qty;
-                var slot = UIKit.Img("In", area, null, new Color(0.12f, 0.13f, 0.12f)).rectTransform;
+                var slot = UIKit.Slot("In", area).rectTransform;
                 slot.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, -i * 150), new Vector2(140, 140));
                 UIKit.ItemIcon(slot, c.id, 110);
                 var n = UIKit.Outlined(UIKit.Label("N", slot, have + "/" + need, 26, have >= need ? Color.white : new Color(1f, 0.5f, 0.45f), TextAnchor.LowerRight), 1.5f);
@@ -597,7 +619,7 @@ namespace LastTide.Game
             }
             var arrow = UIKit.Label("Arrow", area, ">", 80, new Color(1, 1, 1, 0.3f), TextAnchor.MiddleCenter);
             arrow.rectTransform.Place(new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2(250, -140), new Vector2(80, 100));
-            var outCell = UIKit.Img("Out", area, null, new Color(0.12f, 0.13f, 0.12f)).rectTransform;
+            var outCell = UIKit.Slot("Out", area).rectTransform;
             outCell.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(320, -60), new Vector2(180, 180));
             UIKit.ItemIcon(outCell, rec.Output, 150);
             var cnt = UIKit.Outlined(UIKit.Label("N", outCell, "x" + rec.Count * _qty, 30, Color.white, TextAnchor.LowerRight), 1.5f);

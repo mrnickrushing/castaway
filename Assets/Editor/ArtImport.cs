@@ -191,7 +191,7 @@ namespace LastTide.EditorTools
                 k.filterMode = FilterMode.Bilinear;
                 string kn = System.IO.Path.GetFileNameWithoutExtension(assetPath);
                 k.wrapMode = kn == "canvas" ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
-                float b = kn == "frame" ? 40 : kn == "button" ? 26 : kn == "card" ? 16 : 0;
+                float b = kn == "frame" ? 40 : kn == "button" ? 26 : kn == "card" ? 16 : kn == "slot" ? 18 : kn == "plank" ? 36 : 0;
                 k.spriteBorder = new Vector4(b, b, b, b);
                 return;
             }

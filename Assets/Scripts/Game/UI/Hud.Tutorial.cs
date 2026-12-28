@@ -139,6 +139,7 @@ namespace LastTide.Game
         bool TutorialWaits(Tut step)
         {
             if (StoryPlaying || Cinema.Playing || LoadingScreen.Active || _passOut > 0 || MapOpen || Player.Instance == null) return true;
+            if (step == Tut.Move && G.Session.State.quest == 0 && G.Session.AtHome && CameraRig.Instance != null) { CameraRig.Instance.Opening(); if (CameraRig.Instance.OnVista) return true; }
             if (_trip != null || _plan != null || _confirm != null || _rewardCard.gameObject.activeSelf) return true;
             if (_radioOpen || _offersOpen || _shopOpen || _helpOpen || _pathOpen || _journalOpen || _seasonOpen || _building || InvOpen) return true;
             if (_bpOpen && step != Tut.Craft) return true;
@@ -196,7 +197,7 @@ namespace LastTide.Game
                 case Tut.Move:
                     targets = new[] { _stickBase };
                     say = "First, my legs. <color=#FFD15C>Drag on the left of the screen</color> to walk. A green arrow by my feet points to the next job.";
-                    drag = true; dim = 0.5f;
+                    drag = true; dim = 0.18f;
                     break;
                 case Tut.Ring:
                     spot = NearestSpot("hatchet_pickup", 40);
@@ -464,7 +465,7 @@ namespace LastTide.Game
             var sb = new System.Text.StringBuilder(); int shown = 0; bool open = false;
             for (int i = 0; i < s.Length; i++)
             {
-                if (s[i] == '<') { int j = s.IndexOf('>', i); if (j < 0) break; string tag = s.Substring(i, j - i + 1); if (shown < n || tag.StartsWith("</")) { sb.Append(tag); open = !tag.StartsWith("</"); } i = j; continue; }
+                if (s[i] == '<') { int j = s.IndexOf('>', i); if (j < 0) break; string tag = s.Substring(i, j - i + 1); bool close = tag.StartsWith("</"); if (close ? open : shown < n) { sb.Append(tag); open = !close; } i = j; continue; }
                 if (shown >= n) { if (open) { sb.Append("</color>"); open = false; } continue; }
                 sb.Append(s[i]); shown++;
             }

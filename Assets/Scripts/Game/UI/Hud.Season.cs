@@ -19,7 +19,7 @@ namespace LastTide.Game
         string _eventShown;                 // event run key in the detail view
         float _trackScroll = -1;
         Text _seasonBadge;
-        static readonly Color Teal = new Color(0.1f, 0.5f, 0.52f), Slate = new Color(0.24f, 0.26f, 0.24f, 0.96f), Gold = new Color(0.86f, 0.66f, 0.12f);
+        static readonly Color Teal = new Color(0.1f, 0.5f, 0.52f), Slate = new Color(0.1f, 0.24f, 0.27f), Gold = new Color(0.86f, 0.66f, 0.12f);
 
         void BuildSeason()
         {
@@ -65,7 +65,7 @@ namespace LastTide.Game
             if (oldScroll != null) _trackScroll = oldScroll.horizontalNormalizedPosition;
             Clear(_seasonTabs);
             Clear(_seasonBody);
-            var bar = UIKit.Img("Bar", _seasonTabs, null, new Color(0.2f, 0.22f, 0.2f, 0.95f)); bar.rectTransform.Fill();
+            var bar = UIKit.Card("Bar", _seasonTabs, Color.white); bar.rectTransform.Fill();
             Tab(0, "season", "SEASON " + s.SeasonNumber, s.SeasonWaiting, 0);
             Tab(1, "calendar", "EVENTS", s.EventsBadge, 380);
             if (_seasonTab == 0) SeasonTab(); else if (_eventShown != null) EventDetail(); else EventsTab();
@@ -74,7 +74,7 @@ namespace LastTide.Game
         void Tab(int i, string sym, string text, int badge, float x)
         {
             bool on = _seasonTab == i;
-            var b = UIKit.Button("Tab", _seasonTabs, null, on ? new Color(0.24f, 0.26f, 0.24f) : new Color(0, 0, 0, 0), () => { _seasonTab = i; _eventShown = null; RefreshSeason(); });
+            var b = UIKit.Button("Tab", _seasonTabs, null, on ? new Color(0.1f, 0.24f, 0.27f) : new Color(0, 0, 0, 0), () => { _seasonTab = i; _eventShown = null; RefreshSeason(); });
             var rt = (RectTransform)b.transform;
             rt.Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(x, 0), new Vector2(360, 80));
             if (on) { var u = UIKit.Img("Under", rt, null, new Color(0.2f, 0.75f, 0.72f)); u.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(360, 6)); }
@@ -104,7 +104,7 @@ namespace LastTide.Game
             // and Red Jack's ship stay in view.
             float artH = sprite != null ? Mathf.Max(300, artW * sprite.rect.height / sprite.rect.width * 0.55f) : 300;
             art.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 10), new Vector2(artW, artH));
-            var fade = UIKit.Img("Fade", banner, Fade(), new Color(0.24f, 0.26f, 0.24f, 1f));
+            var fade = UIKit.Img("Fade", banner, Fade(), Slate);
             fade.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(artW - 130, 0), new Vector2(260, 300)); // over the painting's right end, flipped: clear to slate
             fade.rectTransform.localScale = new Vector3(-1, 1, 1);
             var clock = UIKit.Outlined(UIKit.Label("Time", banner, "◷ " + Left(s.SeasonLeft), 34, Color.white, TextAnchor.MiddleLeft, false), 1.5f);
@@ -143,7 +143,7 @@ namespace LastTide.Game
             }
 
             // The reward track.
-            var track = UIKit.Img("Track", _seasonBody, null, new Color(0.42f, 0.42f, 0.36f, 0.9f)).rectTransform;
+            var track = UIKit.Card("Track", _seasonBody, Color.white).rectTransform;
             track.anchorMin = new Vector2(0, 0); track.anchorMax = new Vector2(1, 1); track.offsetMin = new Vector2(0, 120); track.offsetMax = new Vector2(0, -320);
             var view = UIKit.Rect("View", track); view.Fill(16);
             view.gameObject.AddComponent<RectMask2D>();
@@ -273,7 +273,7 @@ namespace LastTide.Game
             var list = UIKit.Rect("List", _seasonBody);
             list.anchorMin = new Vector2(0, 0); list.anchorMax = new Vector2(0, 1); list.pivot = new Vector2(0, 1);
             list.offsetMin = new Vector2(0, 0); list.offsetMax = new Vector2(300, 0);
-            var cal = UIKit.Img("Calendar", _seasonBody, null, new Color(0.42f, 0.42f, 0.36f, 0.85f)).rectTransform;
+            var cal = UIKit.Card("Calendar", _seasonBody, Color.white).rectTransform;
             cal.anchorMin = Vector2.zero; cal.anchorMax = Vector2.one; cal.offsetMin = new Vector2(320, 0); cal.offsetMax = Vector2.zero;
             var head = UIKit.Img("Head", list, null, Teal).rectTransform;
             head.Place(new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(300, 100));
@@ -372,7 +372,7 @@ namespace LastTide.Game
             {
                 int target = run.Def.Targets[i];
                 bool got = i < claimed, reached = n >= target;
-                var row = UIKit.Img("Milestone", _seasonBody, null, reached && !got ? new Color(0.3f, 0.38f, 0.3f) : new Color(0.28f, 0.3f, 0.27f)).rectTransform;
+                var row = UIKit.Card("Milestone", _seasonBody, reached && !got ? new Color(1.5f, 1.35f, 1f) : Color.white).rectTransform;
                 row.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(660, y), new Vector2(1060, 180));
                 var lab = UIKit.Label("T", row, (i + 1) + ".  " + target + " " + run.Def.Unit, 32, got ? new Color(0.55f, 0.9f, 0.45f) : Color.white, TextAnchor.UpperLeft, false);
                 lab.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(20, -14), new Vector2(500, 44));
@@ -384,7 +384,7 @@ namespace LastTide.Game
                 float x = 480;
                 foreach (var r in run.Def.Rewards[i])
                 {
-                    var tile = UIKit.Img("Reward", row, null, new Color(0.18f, 0.2f, 0.18f)).rectTransform;
+                    var tile = UIKit.Slot("Reward", row).rectTransform;
                     tile.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x, 0), new Vector2(130, 130));
                     UIKit.ItemIcon(tile, r.id, 104);
                     if (r.n > 1) { var rn = UIKit.Outlined(UIKit.Label("N", tile, r.n.ToString(), 26, Color.white, TextAnchor.LowerRight), 1.5f); rn.rectTransform.Fill(6); }
@@ -448,7 +448,7 @@ namespace LastTide.Game
                 var it = merged[i];
                 int row = i / 8, inRow = Mathf.Min(perRow, merged.Count - row * 8);
                 float total = inRow * size + (inRow - 1) * gap;
-                var tile = UIKit.Img("Item", _rewardCard, null, new Color(0.14f, 0.18f, 0.18f, 0.95f)).rectTransform;
+                var tile = UIKit.Slot("Item", _rewardCard).rectTransform;
                 tile.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-total / 2 + size / 2 + (i % 8) * (size + gap), 20 + (rows - 1) * rowH / 2 - row * rowH), new Vector2(size, size));
                 if (it.id == "energy") { var bolt = UIKit.Img("Bolt", tile, UIKit.Symbol("bolt"), UIKit.Amber); bolt.rectTransform.Fill(size * 0.2f); }  // not an item: a refill
                 else UIKit.ItemIcon(tile, it.id, size * 0.82f);

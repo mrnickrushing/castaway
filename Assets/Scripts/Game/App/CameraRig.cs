@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LastTide.Core;
 using UnityEngine;
 
 namespace LastTide.Game
@@ -13,14 +14,14 @@ namespace LastTide.Game
         public Camera Cam { get; private set; }
         Transform _target;
         Vector3 _focus;
-        /// <summary>The usual view: 14 m (17 left the castaway a speck, about 60 px tall on a phone).</summary>
-        public const float DefaultDistance = 14f;
+        /// <summary>The usual view: 11 m on a phone, 13 on a tablet (from 14 up the castaway is a speck on a phone).</summary>
+        public static float DefaultDistance { get { return UIKit.Phone ? 11f : 13f; } }
         public float Distance = DefaultDistance;
         /// <summary>Looking down at the usual distance and further out; flatter close in, nearly over the shoulder.</summary>
-        public float Pitch { get { return Mathf.Lerp(CloseUpPitch, 52f, Mathf.InverseLerp(MinDist, 17f, Distance)); } }
+        public float Pitch { get { return Mathf.Lerp(CloseUpPitch, 50f, Mathf.InverseLerp(MinDist, 18f, Distance)); } }
         /// <summary>When set, the camera looks here instead of at the castaway (build mode follows the ghost).</summary>
         public Vector3? Focus;
-        const float MinDist = 6f, MaxDist = 32f, CloseUpPitch = 30f;
+        const float MinDist = 6f, MaxDist = 32f, CloseUpPitch = 26f;
         readonly SeeThrough _seeThrough = new SeeThrough();
 
         public static CameraRig Create(Transform target)
@@ -33,7 +34,8 @@ namespace LastTide.Game
             rig.Cam.fieldOfView = 38;
             rig.Cam.nearClipPlane = 0.5f;
             rig.Cam.farClipPlane = 900;
-            rig.Cam.clearFlags = CameraClearFlags.SolidColor;
+            rig.Cam.clearFlags = CameraClearFlags.Skybox; // only seen on the opening view and close in on a ridge
+            RenderSettings.skybox = Materials.Sky;
             rig.Cam.backgroundColor = new Color(0.62f, 0.8f, 0.86f);
             go.tag = "MainCamera";
             var restart = GameObject.Find("Restart"); // a game started over: its stand-in listener goes as this one comes
@@ -49,34 +51,60 @@ namespace LastTide.Game
             return rig;
         }
 
-        float _shake, _panRate = 5f;
-        Coroutine _flyover;
+        float _shake;
 
-        /// <summary>Landfall: open on <paramref name="at"/> (the island's landmark), a little wider, then ease down to the
-        /// castaway at the raft once the loading screen has gone. Moving the stick cuts it short.</summary>
-        public void Flyover(Vector3 at)
+        /// <summary>A new game opens on the wreck, the beach and the hills seen from the water, and every landfall on that
+        /// island's landmark against the sky, then the view glides in to the castaway: the usual camera only looks down, so
+        /// all arrivals were the same raft on the same sand. Moving the stick hurries it.</summary>
+        public void Opening() { if (!Opened) { Opened = true; Vista(Island.Wreck + new Vector3(-30f, 9f, -30f), Island.Wreck + new Vector3(-9f, 7f, 14f)); } }
+        public bool Opened { get; private set; }
+        /// <summary>The arrival shot has the screen to itself.</summary>
+        public bool OnVista { get { return _vista > 0; } }
+        /// <summary>1 on the arrival view .. 0 on the castaway; 0 too while the loading picture is still fading.</summary>
+        public float VistaShown { get { return _drift < 0.5f ? 0 : _vista; } }
+        float _vista, _drift;
+        Vector3 _vistaAt, _vistaLook;
+        Coroutine _vistaRun;
+
+        /// <summary>Landfall: the island's landmark from the landing side, low enough for the sky behind it.</summary>
+        public void Landfall()
         {
-            if (_flyover != null) StopCoroutine(_flyover);
-            _flyover = StartCoroutine(FlyoverRun(Island.Ground(at + new Vector3(0, 0, 4f))));   // aimed a little past it: towers lean up the screen
+            var mark = Island.Ground(Island.Landmark);
+            bool tall = Island.Biome == Biome.Lighthouse;
+            var at = mark + (tall ? new Vector3(-13f, 0, -30f) : Island.Biome == Biome.Pier ? new Vector3(-20f, 0, -5f) : new Vector3(-9f, 0, -21f));
+            at.y = Mathf.Max(Island.Height(at.x, at.z), mark.y) + (tall ? 5f : 7f);
+            Vista(at, mark + Vector3.up * (tall ? 8f : 3.5f));
         }
 
-        System.Collections.IEnumerator FlyoverRun(Vector3 at)
+        void Vista(Vector3 at, Vector3 look)
         {
-            float was = Distance;
-            Focus = at; _focus = at; Distance = Mathf.Max(was, 27f); Snap();
-            while (LoadingScreen.Active) { _focus = at; Snap(); yield return null; }
-            for (float t = 0; t < 2f; t += Time.unscaledDeltaTime)
-            {
-                if (Player.Instance != null && Player.Instance.Velocity.sqrMagnitude > 0.5f) break;
-                yield return null;
-            }
-            Focus = null; _panRate = 1.4f;
-            for (float t = 0; t < 2.4f; t += Time.unscaledDeltaTime)
-            {
-                Distance = Mathf.Lerp(Distance, was, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 1.6f));
-                yield return null;
-            }
-            Distance = was; _panRate = 5f; _flyover = null;
+            if (_vistaRun != null) StopCoroutine(_vistaRun);
+            _vistaAt = at; _vistaLook = look; _vista = 1; _drift = 0;
+            _vistaRun = StartCoroutine(VistaRun());
+        }
+
+        /// <summary>The map switches the camera off, which ends the arrival shot with it: never leave it half shown (the HUD waits for it).</summary>
+        void OnDisable() { _vista = 0; _vistaRun = null; }
+
+        System.Collections.IEnumerator VistaRun()
+        {
+            while (Covered) yield return null;
+            for (float t = 0; t < 3f && !Hurry();) { if (!Covered) { t += Time.unscaledDeltaTime; _drift += Time.unscaledDeltaTime; } yield return null; }
+            for (float t = 0; t < 1; t += Time.unscaledDeltaTime / (Hurry() ? 0.7f : 2.6f)) { _drift += Time.unscaledDeltaTime; _vista = 1 - Mathf.SmoothStep(0, 1, t); yield return null; }
+            _vista = 0; _vistaRun = null;
+        }
+
+        /// <summary>A loading picture, a movie or a story scene is in front of the arrival shot: it waits its turn.</summary>
+        static bool Covered { get { return LoadingScreen.Active || Cinema.Playing || (Hud.Instance != null && Hud.Instance.StoryPlaying); } }
+
+        static bool Hurry() { return Player.Instance != null && Player.Instance.Velocity.sqrMagnitude > 0.5f; }
+
+        void ToVista()
+        {
+            if (_vista <= 0) return;
+            var at = _vistaAt + new Vector3(_drift * 1.2f, 0, _drift * 0.8f);
+            transform.position = Vector3.Lerp(transform.position, at, _vista);
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(_vistaLook - at), _vista);
         }
 
         /// <summary>A jolt that dies away in about a third of a second (the castaway taking a blow). Bigger calls win.</summary>
@@ -169,12 +197,13 @@ namespace LastTide.Game
             _fightW = Mathf.MoveTowards(_fightW, foe != null ? 1f : 0f, Time.deltaTime * 2.5f);
             if (foe != null) { var off = foe.transform.position - _target.position; off.y = 0; _fightOff = off; }
             var goal = Focus ?? (_target.position + lead + _fightOff * 0.4f * _fightW);
-            _focus = Vector3.Lerp(_focus, goal, 1 - Mathf.Exp(-Time.deltaTime * _panRate));
+            _focus = Vector3.Lerp(_focus, goal, 1 - Mathf.Exp(-Time.deltaTime * 5f));
             Pinch();
             if (!Hud.OverUI(-1) && !Blocked) Distance = Mathf.Clamp(Distance - Input.mouseScrollDelta.y, MinDist, MaxDist);
             Snap();
+            ToVista();
             // Trees and roofs between the camera and the castaway (or the build ghost) step aside.
-            if ((GameRoot.Instance != null && GameRoot.Instance.OnMap) || _flyover != null) _seeThrough.ShowAll();   // the landmark is the point of a flyover
+            if ((GameRoot.Instance != null && GameRoot.Instance.OnMap) || OnVista) _seeThrough.ShowAll();
             else
             {
                 var p = Player.Instance;

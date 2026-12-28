@@ -70,7 +70,7 @@ setting only.
   GPU-instanced grass clumps by `Island.GrassAmount`. Budgets: trees ~22k tris, rocks 1-4k, plants 1-3k; check
   `UnityEditor.UnityStats.triangles` (about 1.2M at the default zoom) after adding art.
 - Far detail: any model with an `<id>_far` next to it (Scan or Trees category) gets a LODGroup in `ModelRegistry.Spawn`
-  (full detail above 0.6 of screen height; `GameRoot` sets lodBias 1). `island_tree_02_far` (6k tris, shares the near
+  (full detail above 0.6 of screen height; `GameRoot` sets lodBias 1). A far model's JSON slots must follow **its own** submesh order in Unity, not the near model's (the exporter reorders them; the jungle once drew trunks with leaves). `island_tree_02_far` (6k tris, shares the near
   tree's textures through its JSON slot names) and `Trees/palm_far` keep every island near 1.2M tris (was ~1.95M).
 - Play statistics (`App/Telemetry.cs` -> the Cloudflare Worker `lasttide-stats` in `Tools/stats-worker`, D1 database
   `lasttide-stats`; deploy and query with wrangler, see its README): Session.started/paused, Guide.stepReached,
@@ -90,9 +90,11 @@ setting only.
   Grove lush green, Limestone Ridge pale glare, Smuggler's Cave cold teal, the Pirate Camp smoky orange...), blended by
   daylight; a golden-hour volume builds from phase 0.5 to 0.61 and night closes in 0.63-0.7 (gameplay night still starts
   at 2/3); dawn is pink. The sun never drops under 20 degrees by day. Wet sand: a darker glossy band above the waterline
-  with a lapping edge (`Terrain.shader`). Landfall opens on the landmark (`CameraRig.Flyover`, see-through off) and
-  eases down to the raft; location beaches are dressed with scans (`WorldBuilder.BeachDressing`: wreckage by the raft,
-  rocks in the shallows, pebbles; own dice, after `PlanSpot`). The default zoom is 14 m (`CameraRig.DefaultDistance`).
+  with a lapping edge (`Terrain.shader`). Every landfall opens low on the landmark against the sky
+  with the island's name (`CameraRig.Landfall`, `Hud.PlaceName`), a new game on the wreck (`CameraRig.Opening`), HUD hidden (`OnVista`), then glides to the
+  castaway; it waits for loading, movies and scenes, so check new scenery from down there too. Each location's beach has its own set pieces
+  (`WorldBuilder.BeachDressing`: own dice, after `PlanSpot`) and its own grass tone (`Island.GrassHue`: rgb, alpha = dryness; terrain and blades).
+  The default zoom is 11 m on phones, 13 on tablets (`CameraRig.DefaultDistance`).
   Phones plant 65% of the grass (iPads 80%, `FrameBudget.GrassScale`), cast shadows to 32 m, and drop SSAO if frames
   still run long at the lowest render scale.
 - Look: ACES tonemapping, HDRI reflections (`Resources/Sky`), SSAO (radius 0.4), shadows to 50 m; the sea refracts
@@ -139,7 +141,9 @@ setting only.
   doubloons, falls; recipes learned and survivors rescued as a diff), then `State.lastTrip` waits for the HUD's BACK AT
   card (`UI/Hud.Trip.cs`: FOUND, DEFEATED, FOUND PLAN, NEW CAMP IMPROVEMENT, ISLAND REWARD, NOW YOU CAN from `Session.NowPossible`, NEXT; the PlayBot closes it).
   `Session.Settled` (shelter built and day 2, or level 3) gates the season button, gift, the shop "+"s and the map's
-  RADIO/TRADE/SHOP (`UI/Hud.Pacing.cs`, `_later`), with a toast when they appear.
+  RADIO/TRADE/SHOP (`UI/Hud.Pacing.cs`, `_later`), with a toast when they appear. In a new game the field buttons also come one at a time, each at the guide
+  step that first uses it (`PaceButtons`, `When`): half the iPhone players left the old first screen of 17 buttons before taking a step. Nothing is held back
+  from a settled save or away from home. Weather starts at level 5 (`Session.SkyTurns`).
 - Island rewards (`Core/Content.Islands.cs`, `Core/Session.Islands.cs`, `UI/Hud.Islands.cs`, models in
   `World/IslandModels.cs`): each location has a material found only there (its own node, its sailors' bags, a 30% drop
   from its creatures), a plan picked up once near its landmark (node `plan`, flag `plan_<location>`, a story card) and
@@ -205,7 +209,7 @@ setting only.
   skins the mesh onto the pet's Quaternius skeleton (rest pose warped to the new body's landmarks; bone heat, or a voxel
   remesh proxy's weights when heat fails), so every Quaternius clip still plays. The originals are kept in
   `art-src/pets/<id>_quaternius.fbx`; rebinding always starts from them.
-- Camera (`App/CameraRig.cs`): pinch or the mouse wheel zooms 6-32 m; the pitch flattens from 52° (17 m and out) to 30°
+- Camera (`App/CameraRig.cs`): pinch or the mouse wheel zooms 6-32 m; the pitch flattens from 50° (18 m and out) to 26°
   close up; where a hill or crest would come between them the camera swings up over it (`CameraRig.Clear` samples
   the sight line), quickly up and slowly back. Zoomed in (under 13 m) with a foe within 7 m (or locked), it aims 40% of
   the way toward it and looks down at least 46°, so the foe shows over the castaway's shoulder. Only fingers that came down on the open
@@ -218,7 +222,7 @@ setting only.
   44 units by best fit (`UIKit.SetSize`, never below the size asked for), scale the field HUD by 1.2 (`GrowHudOnPhones`),
   and lay Help out as a scrolling page (`UIKit.Scroller`). Check new screens at 1800x830 as well as 1440x1080.
 - App Store listing: `docs/appstore/listing.json` + `screens/`, written by `Tools/appstore/listing.py` (Codemagic
-  `lasttide-listing` in the train app); see `docs/STORE.md`.
+  `lasttide-listing` in the train app); see `docs/STORE.md`. Both stores' pictures: `Tools/art/store_shots.py` (raw shots in `art-src/store`).
 - Accounts (`Game/Platform`): Sign in with Apple (`AppleAccount`, lupidan package; links RevenueCat purchases, names
   the castaway), the save in the player's iCloud key-value store (`CloudSave` + `Plugins/iOS/LastTideCloud.mm`; no
   server; `Core/CloudRules`: a new phone adopts it, a newer save from another device is offered, never overwritten;
@@ -246,9 +250,9 @@ setting only.
   The cloud save on Android is a Google Play Games saved game (`Platform/PlayCloud.cs` + `Plugins/Android/PlayCloud.java`,
   behind the same `CloudSave` calls as iCloud). It arrives after launch, so a game begun before it was seen is
   `CloudSave.Fresh` and never overwrites it: the player is asked.
-- UI kit (`Resources/UI/Kit`, painted by `Tools/art/ui_kit.py`, procedural and Last Tide's own): tarred sailcloth
+- UI kit (`Resources/UI/Kit`, painted by `Tools/art/ui_kit.py`, procedural and Last Tide's own): lagoon-blue sailcloth
   (`canvas`, tiled), a driftwood frame with brass corners (`frame`, sliced), a worn greyscale `button` the game tints,
-  the round brass `close`, brass-edged `card`s. `UIKit.Sheet(panel)` dresses a full-screen panel (every panel calls
+  the round brass `close`, brass-edged `card`s, the sand tile every item lies on (`UIKit.Slot`), the wooden sign for a screen's name (`UIKit.Title`). `UIKit.Sheet(panel)` dresses a full-screen panel (every panel calls
   it after creating itself), `UIKit.Card` a tile, `UIKit.Button` uses the kit sprite and turns any "Close"/"X" into
   the round close; import rules (borders, no mips) in `Editor/ArtImport.cs`. Disabled buttons grey out; USE/SPLIT/DROP
   are off with nothing picked (`Hud.InvButtonStates`). The corner badge is the castaway's face (`Hud.CoachSprite`)

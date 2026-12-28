@@ -19,15 +19,14 @@ namespace LastTide.Game
             UIKit.Sheet(_shop);
             _shop.Fill();
             _shop.GetComponent<Image>().raycastTarget = true;
-            var title = UIKit.Label("Title", _shop, "SHOP", 64, UIKit.Sand, TextAnchor.UpperCenter);
-            title.rectTransform.Fill(); title.rectTransform.offsetMax = new Vector2(0, -34);
+            UIKit.Title(_shop, "SHOP");
             var x = UIKit.Button("Close", _shop, "X", new Color(0, 0, 0, 0), () => { _shopOpen = false; _dirty = true; }, 80);
             ((RectTransform)x.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-60, -30), new Vector2(120, 120));
             _shopGrid = UIKit.Rect("Grid", _shop).Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(1560, 760));
             var trade = UIKit.Button("Trading post", _shop, "TRADING POST (DOUBLOONS)", new Color(0.25f, 0.45f, 0.45f), () => { _shopOpen = false; OpenOffers(); }, 30);
-            ((RectTransform)trade.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-260, 30), new Vector2(480, 80));
+            ((RectTransform)trade.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-260, 38), new Vector2(480, 80));
             var restore = UIKit.Button("Restore", _shop, "RESTORE PURCHASES", new Color(0.3f, 0.3f, 0.32f), RestorePurchases, 30);
-            ((RectTransform)restore.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(260, 30), new Vector2(420, 80));
+            ((RectTransform)restore.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(260, 38), new Vector2(420, 80));
             _shop.gameObject.SetActive(false);
         }
 
@@ -49,41 +48,47 @@ namespace LastTide.Game
             var items = Catalog.Products;
             // Two rows: three cards a row, four when there are more than six products.
             int cols = items.Count > 6 ? 4 : 3;
-            float step = 1560f / cols, cw = step - 20;
+            // As wide as the screen allows: the cards stop short of CLOSE.
+            float wide = Mathf.Min(1960, _root.rect.width - 330), tall = Mathf.Min(520, (_root.rect.height - 262) / 2);
+            _shopGrid.sizeDelta = new Vector2(wide, tall * 2);
+            float step = wide / cols, cw = step - 20, ch = tall - 18, picH = ch - 224;
             for (int i = 0; i < items.Count; i++)
             {
                 var p = items[i];
                 int c = i % cols, r = i / cols;
                 int inRow = Mathf.Min(cols, items.Count - r * cols);
                 float x0 = (cols - inRow) * step / 2; // centre a short last row
-                var card = UIKit.Card("Card", _shopGrid, new Color(1.25f, 1.25f, 1.25f, 1)).rectTransform;
-                card.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0 + c * step, -r * 385), new Vector2(cw, 365));
+                var card = UIKit.Card("Card", _shopGrid, Color.white).rectTransform;
+                card.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0 + c * step, -r * tall), new Vector2(cw, ch));
+                var art = UIKit.Rect("Art", card).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(cw - 16, picH));
+                art.gameObject.AddComponent<RectMask2D>();
+                var place = UIKit.Place(p.Art);
+                // Larger than its window: the pictures have a white border.
+                if (place != null) { var im = UIKit.Img("Pic", art, place, Color.white); im.rectTransform.Place(new Vector2(0.5f, 0.6f), new Vector2(0.5f, 0.6f), Vector2.zero, new Vector2(cw + 14, (cw + 14) * place.rect.height / place.rect.width)); }
+                else if (p.Art == "pack") { var im = UIKit.Img("Pic", art, UIKit.Symbol("pack"), Tropic.Pack); im.preserveAspect = true; im.rectTransform.Fill(10); }
+                else
+                {
+                    // A heap of coins: more coins for a bigger pack.
+                    int heap = p.Coins >= 1000 ? 5 : p.Coins >= 500 ? 3 : 1;
+                    float coin = Mathf.Min(picH * 0.8f, cw - 24 - (heap - 1) * 54);
+                    for (int k = 0; k < heap; k++)
+                    {
+                        var cn = UIKit.Rect("Coin", art).Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((k - (heap - 1) / 2f) * 54, (k % 2) * 20 - 6), new Vector2(coin, coin));
+                        UIKit.ItemIcon(cn, "doubloon", coin);
+                    }
+                }
                 if (p.Best)
                 {
                     var rib = UIKit.Img("Best", card, UIKit.Round, UIKit.Amber);
                     rib.rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-12, -12), new Vector2(170, 44));
                     var t = UIKit.Label("T", rib.transform, "BEST VALUE", 24, new Color(0.2f, 0.12f, 0.05f), TextAnchor.MiddleCenter); t.rectTransform.Fill();
                 }
-                var art = UIKit.Rect("Art", card).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(170, 150));
-                var place = UIKit.Place(p.Art);
-                if (place != null) { var im = UIKit.Img("Pic", art, place, Color.white); im.preserveAspect = true; im.rectTransform.Fill(); }
-                else if (p.Art == "pack") { var im = UIKit.Img("Pic", art, UIKit.Symbol("pack"), Tropic.Pack); im.preserveAspect = true; im.rectTransform.Fill(10); }
-                else
-                {
-                    // A heap of coins: more coins for a bigger pack.
-                    int heap = p.Coins >= 1000 ? 5 : p.Coins >= 500 ? 3 : 1;
-                    for (int k = 0; k < heap; k++)
-                    {
-                        var cn = UIKit.Rect("Coin", art).Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((k - (heap - 1) / 2f) * 38, (k % 2) * 16 - 4), new Vector2(110, 110));
-                        UIKit.ItemIcon(cn, "doubloon", 110);
-                    }
-                }
                 var name = UIKit.Label("Name", card, p.Name, 36, Color.white, TextAnchor.UpperCenter);
-                name.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -176), new Vector2(cw - 24, 46));
+                name.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -picH - 14), new Vector2(cw - 24, 46));
                 name.resizeTextForBestFit = true; name.resizeTextMinSize = 24; name.resizeTextMaxSize = 36;
                 var blurb = UIKit.Label("Blurb", card, p.Blurb, 24, new Color(1, 1, 1, 0.75f), TextAnchor.UpperCenter, false);
-                blurb.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -216), new Vector2(cw - 34, 52));
-                blurb.resizeTextForBestFit = true; blurb.resizeTextMinSize = 14; blurb.resizeTextMaxSize = 24; blurb.verticalOverflow = VerticalWrapMode.Truncate;
+                blurb.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -picH - 60), new Vector2(cw - 28, 74));
+                blurb.resizeTextForBestFit = true; blurb.resizeTextMinSize = 18; blurb.resizeTextMaxSize = 28; blurb.verticalOverflow = VerticalWrapMode.Truncate;
                 bool owned = !p.Consumable && s.Owns(p.Id);
                 string id = p.Id;
                 var buy = UIKit.Button("Buy", card, owned ? "OWNED" : Store.PriceOf(p.Id), owned ? new Color(0.3f, 0.3f, 0.3f) : new Color(0.8f, 0.62f, 0.12f), () =>
@@ -91,7 +96,7 @@ namespace LastTide.Game
                     if (owned) return;
                     Store.Buy(id, (ok, msg) => { if (ok) Sfx.Play("buy"); else if (!string.IsNullOrEmpty(msg)) Toast(msg); _dirty = true; RefreshShop(); });
                 }, 36);
-                ((RectTransform)buy.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 16), new Vector2(Mathf.Min(300, cw - 60), 68));
+                ((RectTransform)buy.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(cw - 28, 74));
             }
         }
 

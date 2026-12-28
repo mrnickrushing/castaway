@@ -29,6 +29,7 @@ Shader "LastTide/Terrain"
         TEXTURE2D(_RoadMask); SAMPLER(sampler_RoadMask);
         float4 _RoadMaskRect; // haul roads across the whole valley: r = dirt, g = wheel ruts
         TEXTURE2D(_GroundTint); SAMPLER(sampler_GroundTint);
+        float4 _GrassHue; // this island's grass (Island.GrassHue): rgb tone, a = how dry (its own green gone)
         float4 _GroundTintRect; // world colour map (GroundTint.cs): rgb * 2 multiplies the grass
         CBUFFER_START(UnityPerMaterial)
             float4 _MacroTex_ST;
@@ -36,7 +37,7 @@ Shader "LastTide/Terrain"
         // Meters per texture tile for grass, dry grass, dirt, sand, rock, gravel.
         static const float kTile[6] = { 4.5, 4.0, 3.5, 5.0, 7.0, 3.0 };
         // Per layer color correction so the photo textures sit in the game's warm palette.
-        static const float3 kTint[6] = { float3(0.95, 1.02, 0.9), float3(0.92, 1.0, 0.85), float3(1.0, 0.97, 0.92), float3(1.08, 1.04, 0.96), float3(1.0, 0.97, 0.94), float3(1.06, 1.03, 0.97) };
+        static const float3 kTint[6] = { float3(1.32, 1.34, 1.06), float3(0.92, 1.0, 0.85), float3(1.0, 0.97, 0.92), float3(1.08, 1.04, 0.96), float3(1.0, 0.97, 0.94), float3(1.06, 1.03, 0.97) };
         ENDHLSL
 
         Pass
@@ -217,6 +218,7 @@ Shader "LastTide/Terrain"
                 albedo = lerp(albedo, albedo * float3(0.95, 0.92, 0.78), saturate(m6 * 6) * green * 0.35); // drier scrub
                 float2 tuv = (pos.xz - _GroundTintRect.xy) * _GroundTintRect.zw;
                 float grassW = saturate((w[0] + w[1]) / max(wsum, 1e-3));
+                if (_GrassHue.r > 0) albedo = lerp(albedo, lerp(albedo, dot(albedo, float3(0.3, 0.59, 0.11)).xxx, _GrassHue.a) * _GrassHue.rgb, grassW);
                 if (_GroundTintRect.z > 0) albedo *= lerp(float3(1, 1, 1), SAMPLE_TEXTURE2D(_GroundTint, sampler_GroundTint, tuv).rgb * 2, grassW);
                 // Slopes and hollows read darker (grass thins to earth on the steep bits), crests catch the light.
                 float slope = 1 - saturate(nGeo.y);

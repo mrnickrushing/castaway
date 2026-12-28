@@ -34,7 +34,7 @@ Shader "LastTide/Sky"
                 if (_StarAmount > 0 && h > 0)
                 {
                     float3 cell = floor(d * 220);
-                    float st = step(0.9975, hash(cell));
+                    float st = step(0.9975, hash(cell)) * smoothstep(0.42, 0.1, length(frac(d * 220) - 0.5)); // a round star, not a square cell
                     col += st * _StarAmount * saturate(h * 3);
                 }
                 return fixed4(col, 1);

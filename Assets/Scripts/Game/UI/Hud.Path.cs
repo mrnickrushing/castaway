@@ -13,7 +13,8 @@ namespace LastTide.Game
     {
         RectTransform _path, _pathBody;
         bool _pathOpen;
-        int _pathChapter = -1;
+        int _pathChapter = -1, _pathShown = -1;
+        float _pathScroll;
         float _tile = 92;
         static readonly string[] ChapterArt = { "home", "shore", "pier", "cave", "pirates", "keyart" };
 
@@ -23,10 +24,7 @@ namespace LastTide.Game
             UIKit.Sheet(_path);
             _path.Fill();
             _path.GetComponent<Image>().raycastTarget = true;
-            var tab = UIKit.Img("Tab", _path, null, new Color(0.15f, 0.5f, 0.5f)).rectTransform;
-            tab.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(90, -20), new Vector2(460, 80));
-            var tt = UIKit.Label("T", tab, "SURVIVOR'S PATH", 40, Color.white, TextAnchor.MiddleCenter, false);
-            tt.rectTransform.Fill();
+            UIKit.Title(_path, "SURVIVOR'S PATH", 90);
             _pathBody = UIKit.Rect("Body", _path);
             _pathBody.anchorMin = Vector2.zero; _pathBody.anchorMax = Vector2.one; _pathBody.offsetMin = new Vector2(90, 30); _pathBody.offsetMax = new Vector2(-240, -120);
             var x = UIKit.Button("Close", _path, "X", new Color(0, 0, 0, 0), () => { _pathOpen = false; _dirty = true; }, 80);
@@ -34,13 +32,16 @@ namespace LastTide.Game
             _path.gameObject.SetActive(false);
         }
 
+        static bool RewardDue(Quest q) { var s = G.Session; return !s.Claimed(q) || (s.Ultra && !s.ClaimedUltra(q)); }
+
         public void OpenPath()
         {
             _pathOpen = true;
+            _pathShown = -1;
             var s = G.Session;
             // Open on the earliest chapter with something to claim, else the current one.
             int first = -1;
-            for (int i = 0; i < s.State.quest && first < 0; i++) if (!s.Claimed(Quests.All[i]) || (s.Ultra && !s.ClaimedUltra(Quests.All[i]))) first = i;
+            for (int i = 0; i < s.State.quest && first < 0; i++) if (RewardDue(Quests.All[i])) first = i;
             _pathChapter = Story.Chapters.IndexOf(Story.ChapterOf(first >= 0 ? first : s.State.quest));
             Sfx.Play("click");
             RefreshPath();
@@ -60,7 +61,7 @@ namespace LastTide.Game
             int end = _pathChapter + 1 < Story.Chapters.Count ? Quests.All.FindIndex(q => q.Id == Story.Chapters[_pathChapter + 1].FirstQuest) : Quests.All.Count;
 
             // The chapter card.
-            var card = UIKit.Img("Card", _pathBody, null, new Color(0.3f, 0.32f, 0.28f)).rectTransform;
+            var card = UIKit.Card("Card", _pathBody, Color.white).rectTransform;
             card.Place(new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(560, 760));
             var art = UIKit.Img("Art", card, UIKit.Place(ChapterArt[_pathChapter % ChapterArt.Length]), Color.white);
             art.preserveAspect = false;
@@ -77,10 +78,10 @@ namespace LastTide.Game
                 ((RectTransform)a.transform).Place(new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2(dir < 0 ? -40 : 600, -380), new Vector2(70, 140));
             }
 
-            // The steps and their rewards, rows sized so a long chapter still fits above the buttons.
+            // The steps and their rewards, rows large enough to tap; a long chapter scrolls.
             // Column heads first: which rewards are free and which are the Ultra pass's.
             const float head = 46, freeX = -590, ultraX = -440;
-            float y = head, rowH = Mathf.Min(120, (820f - head) / Mathf.Max(1, end - start)), tile = Mathf.Min(92, rowH - 10);
+            float y = head, rowH = Mathf.Clamp((_pathBody.rect.height - 110 - head) / Mathf.Max(1, end - start), 92, 120), tile = 72;   // two Ultra chips end where CLAIM begins
             // A phone's wide canvas has room to spare: give it to the step names (rewards stay on the right) so the
             // larger type keeps each step on one line.
             float rowW = 1060 + (UIKit.Phone ? Mathf.Max(0, _pathBody.rect.width - 1700) : 0);
@@ -90,19 +91,32 @@ namespace LastTide.Game
                 var h = UIKit.Label("Head", _pathBody, label, 26, col, TextAnchor.LowerLeft, false);
                 h.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(640 + rowW + at + 4, -2), new Vector2(200, head - 8));
             }
+            var view = UIKit.Rect("Steps", _pathBody).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(640, -head), new Vector2(rowW, _pathBody.rect.height - 110 - head));
+            var page = UIKit.Scroller(view);
+            UIKit.ScrollHeight(page, (end - start) * rowH);
+            // Open on the first step with something to claim, else the one being done; then stay where it was left.
+            if (_pathShown != _pathChapter)
+            {
+                _pathShown = _pathChapter;
+                int at = Quests.All.FindIndex(start, end - start, q => { int k = Quests.All.IndexOf(q); return k >= s.State.quest || RewardDue(q); });
+                _pathScroll = Mathf.Max(0, at - start - 1) * rowH;
+            }
+            page.anchoredPosition = new Vector2(0, Mathf.Clamp(_pathScroll, 0, page.sizeDelta.y - view.rect.height));
+            view.GetComponent<ScrollRect>().onValueChanged.AddListener(_ => _pathScroll = page.anchoredPosition.y);
+            y = 0;
             for (int i = start; i < end; i++)
             {
                 var q = Quests.All[i];
                 bool done = s.Completed(i), now = i == s.State.quest;
-                var row = UIKit.Img("Step", _pathBody, null, now ? new Color(0.3f, 0.38f, 0.3f) : new Color(0.28f, 0.3f, 0.27f)).rectTransform;
-                row.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(640, -y), new Vector2(rowW, rowH - 8));
-                var t = UIKit.Label("T", row, (i - start + 1) + ". " + q.Text.ToUpper(), 26, done ? new Color(0.55f, 0.9f, 0.45f) : now ? Color.white : new Color(1, 1, 1, 0.45f), TextAnchor.MiddleLeft, false);
+                var row = UIKit.Card("Step", page, now ? new Color(1.5f, 1.35f, 1f) : Color.white).rectTransform;
+                row.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -y), new Vector2(rowW, rowH - 8));
+                var t = UIKit.Label("T", row, (i - start + 1) + ". " + q.Text, 30, done ? new Color(0.55f, 0.9f, 0.45f) : now ? Color.white : new Color(1, 1, 1, 0.45f), TextAnchor.MiddleLeft, false);
                 t.rectTransform.Fill(); t.rectTransform.offsetMin = new Vector2(20, 0); t.rectTransform.offsetMax = new Vector2(-600, 0);
                 float x = freeX;
                 foreach (var r in q.Reward) { RewardTile(row, r, x, false, s.Claimed(q)); x += ChipWidth + 8; }
                 x = ultraX;
                 foreach (var r in q.Premium) { RewardTile(row, r, x, !s.Ultra, s.ClaimedUltra(q)); x += ChipWidth + 8; }
-                bool waiting = done && (!s.Claimed(q) || (s.Ultra && !s.ClaimedUltra(q)));
+                bool waiting = done && RewardDue(q);
                 if (waiting)
                 {
                     int idx = i;
@@ -137,7 +151,7 @@ namespace LastTide.Game
 
         void RewardTile(RectTransform row, ItemCount r, float x, bool locked, bool taken)
         {
-            var tile = UIKit.Img("Reward", row, null, locked ? new Color(0.45f, 0.38f, 0.15f) : new Color(0.18f, 0.2f, 0.18f)).rectTransform;
+            var tile = UIKit.Img("Reward", row, UIKit.Round, locked ? new Color(0.45f, 0.34f, 0.12f) : new Color(0.05f, 0.14f, 0.16f)).rectTransform;
             tile.Place(new Vector2(1, 0.5f), new Vector2(0, 0.5f), new Vector2(x, 0), new Vector2(ChipWidth, _tile));
             var pic = UIKit.Rect("Pic", tile);
             pic.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(_tile, _tile));

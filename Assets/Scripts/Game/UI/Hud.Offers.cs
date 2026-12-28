@@ -26,7 +26,7 @@ namespace LastTide.Game
                 a.GetComponentInChildren<Text>().color = new Color(0.95f, 0.75f, 0.2f);
             }
             _offerCard = UIKit.Rect("Card", _offers).Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-480, 0), new Vector2(430, 590));
-            _offerInfo = UIKit.Img("Info", _offers, null, new Color(0.3f, 0.33f, 0.3f, 0.97f)).rectTransform;
+            _offerInfo = UIKit.Card("Info", _offers, Color.white).rectTransform;
             _offerInfo.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(-250, 0), new Vector2(800, 540));
             _offers.gameObject.SetActive(false);
         }
@@ -77,7 +77,7 @@ namespace LastTide.Game
             float w = n * 150 - 14;
             for (int i = 0; i < n; i++)
             {
-                var tile = UIKit.Img("Tile", _offerInfo, null, new Color(0.22f, 0.24f, 0.22f)).rectTransform;
+                var tile = UIKit.Slot("Tile", _offerInfo).rectTransform;
                 tile.Place(new Vector2(0.5f, 1), new Vector2(0, 1), new Vector2(-w / 2 + i * 150, -260), new Vector2(136, 136));
                 string id; int count;
                 if (i < o.Items.Length) { id = o.Items[i].id; count = o.Items[i].n; UIKit.ItemIcon(tile, id, 110); }

@@ -248,6 +248,8 @@ namespace LastTide.Game
             _world = new GameObject("World " + G.Session.Here.Id).transform;
             Island.BuildTerrain(_world);
             Island.BuildSea(_world);
+            // Each island's grass has its own tone: ground and blades alike.
+            Shader.SetGlobalVector("_GrassHue", (Vector4)Island.GrassHue);
             WorldBuilder.Populate(_world);
         }
 
@@ -331,10 +333,8 @@ namespace LastTide.Game
             Player.Instance.Place(p, 0);
             G.Session.State.px = p.x; G.Session.State.pz = p.z;
             if (Pet.Instance != null) Pet.Instance.Place(p + new Vector3(1.5f, 0, -1.5f));
-            Hud.Instance.Toast(to.Name);
-            // Every landing used to open on the raft and blank sand: open on the island's landmark (its centre where
-            // there's none) and ease down to the castaway. Home is the camp itself.
-            if (!to.Home) CameraRig.Instance.Flyover(Island.Landmark);
+            if (to.Home) Hud.Instance.Toast(to.Name);
+            else CameraRig.Instance.Landfall();   // its name stands over the arrival shot
             Save();
             // Destroying the old island leaves the meshes and materials it made at runtime (rings, stumps, terrain)
             // alive: once it is gone at the end of this frame, unload them behind the loading screen (~80 MB a lap
@@ -389,7 +389,7 @@ namespace LastTide.Game
             bloom.scatter.Override(0.65f);
             var color = profile.Add<ColorAdjustments>(true);
             color.saturation.Override(18f);
-            color.contrast.Override(14f);
+            color.contrast.Override(8f);
             color.postExposure.Override(0.45f);
             color.colorFilter.Override(new Color(1f, 0.98f, 0.95f));
             var wb = profile.Add<WhiteBalance>(true);

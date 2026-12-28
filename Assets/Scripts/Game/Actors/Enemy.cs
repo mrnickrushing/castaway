@@ -76,23 +76,36 @@ namespace LastTide.Game
         /// <summary>The body goes bright for a moment when struck (a hit flash), whatever shader its art uses.</summary>
         void Flash(float seconds) { _flash = seconds; SetFlash(true); }
 
+        Renderer[] Rends()
+        {
+            if (_rends != null) return _rends;
+            var keep = new System.Collections.Generic.List<Renderer>();
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+                if (r.sharedMaterial != null && !r.sharedMaterial.shader.name.Contains("Ring") && !(r is ParticleSystemRenderer)) keep.Add(r);
+            return _rends = keep.ToArray();
+        }
+
+        float _top;
+        /// <summary>How tall it stands (its name and health float over this).</summary>
+        public float Top
+        {
+            get
+            {
+                if (_top > 0) return _top;
+                foreach (var r in Rends()) _top = Mathf.Max(_top, r.bounds.max.y - transform.position.y);
+                return _top = Mathf.Clamp(_top, 0.5f, 2.3f);
+            }
+        }
+
         void SetFlash(bool on)
         {
-            if (_rends == null)
-            {
-                var all = GetComponentsInChildren<Renderer>(true);
-                var keep = new System.Collections.Generic.List<Renderer>();
-                foreach (var r in all)
-                    if (r.sharedMaterial != null && !r.sharedMaterial.shader.name.Contains("Ring") && !(r is ParticleSystemRenderer)) keep.Add(r);
-                _rends = keep.ToArray();
-            }
             if (_flashBlock == null)
             {
                 _flashBlock = new MaterialPropertyBlock();
                 var hot = new Color(2.4f, 2.1f, 1.9f, 1f);
                 _flashBlock.SetColor("_BaseColor", hot); _flashBlock.SetColor("_Color", hot);
             }
-            foreach (var r in _rends) if (r != null) r.SetPropertyBlock(on ? _flashBlock : null);
+            foreach (var r in Rends()) if (r != null) r.SetPropertyBlock(on ? _flashBlock : null);
         }
 
         /// <summary>A blow from the castaway (<paramref name="weapon"/>: the item held, null for fists) or a companion ("bite").</summary>

@@ -76,7 +76,8 @@ namespace LastTide.Game
                     else if (e.Angry && e.SinceAlert < 0.9f) { mark = "!"; col = UIKit.Amber; size = e.SinceAlert < 0.12f ? Mathf.Lerp(0.5f, 1.3f, e.SinceAlert / 0.12f) : 1.3f - 0.3f * Mathf.Clamp01((e.SinceAlert - 0.12f) / 0.3f); }
                     else if (e.Suspicious) { mark = "?"; col = new Color(0.82f, 0.85f, 0.85f, 0.85f); }
                     if (mark == null) continue;
-                    var c = ToCanvas(e.transform.position + Vector3.up * 2.15f);
+                    var c = ToCanvas(e.transform.position + Vector3.up * (e.Top + 0.25f));
+                    c.y += 66;   // over its name and health
                     if (c.z < 0) continue;
                     var t = MarkAt(used++);
                     t.text = mark; t.color = col;
