@@ -20,7 +20,7 @@ namespace LastTide.Core
 
         // ------------------------------------------------------------------ levels
 
-        public static int XpToNext(int level) { return 40 + (level - 1) * 45; }
+        public static int XpToNext(int level) { return 40 + (level - 1) * 38; }
 
         public void AddXp(int n)
         {
@@ -35,6 +35,9 @@ namespace LastTide.Core
                 State.level++;
                 Toast?.Invoke("Level " + State.level + "!");
                 LevelUp?.Invoke(State.level);
+                var opens = World.Locations.Find(l => !l.Home && l.Level == State.level);
+                if (opens != null) Toast?.Invoke(opens.Name + " is within reach now: see the MAP");
+                if (CallWaiting && Built("radio")) Toast?.Invoke("Someone is calling: tune in at the radio");
                 CheckQuests();
             }
         }
@@ -54,6 +57,7 @@ namespace LastTide.Core
             var t = State.travel;
             if (t != null && t.leftAt > now) { t.arriveAt -= t.leftAt - now; t.leftAt = now; }
             if (State.offerStart > now) State.offerStart = now;
+            if (State.seenAt > now) State.seenAt = now;
             foreach (var v in State.visits) if (v.leftAt > now) v.leftAt = now;
             foreach (var m in State.pendingPurchases) if (m.startedAt > now) m.startedAt = now;
             int today = Today;
@@ -94,7 +98,7 @@ namespace LastTide.Core
         /// <summary>Energy to run from where the castaway is now to <paramref name="to"/>.</summary>
         public int RunCost(LocationDef to) { return Math.Max(3, (int)Math.Round(Dist(Here, to) / 13f * SailScale)); }
         public int RunSeconds(LocationDef to) { return Math.Max(3, (int)Math.Round(Dist(Here, to) / 30f)); }
-        public int WalkSeconds(LocationDef to) { return Math.Max(30, (int)Math.Round(Dist(Here, to) * 1.6f)); }
+        public int WalkSeconds(LocationDef to) { return Math.Max(30, (int)Math.Round(Dist(Here, to) * 0.8f)); }
 
         public bool Unlocked(LocationDef l) { return State.level >= l.Level; }
 
@@ -154,6 +158,7 @@ namespace LastTide.Core
                 var v = State.visits.FirstOrDefault(x => x.id == to.Id);
                 if (v == null || RealNow() - v.leftAt > to.Refresh)
                     State.nodes.RemoveAll(n => n.key.StartsWith(ZonePrefix(to.Id)));
+                if (!Flag("visited_" + to.Id)) AddXp(40);   // a new shore is worth more than a felled palm
                 SetFlag("visited_" + to.Id);
             }
             Changed?.Invoke();

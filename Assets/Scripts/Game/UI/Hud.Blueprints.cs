@@ -156,7 +156,7 @@ namespace LastTide.Game
             for (int i = 0; i < r.Inputs.Length; i++)
             {
                 var c = r.Inputs[i];
-                int have = s.Count(c.id), need = c.n * _bpQty;
+                int have = s.CountAll(c.id), need = c.n * _bpQty;
                 var cell = UIKit.Slot("Cost", _bpCard).rectTransform;
                 cell.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2((i - (r.Inputs.Length - 1) / 2f) * 140, -580), new Vector2(128, 128));
                 UIKit.ItemIcon(cell, c.id, 100);
@@ -165,7 +165,7 @@ namespace LastTide.Game
             }
             int max = s.MaxCraft(r.Id);
             _bpQty = Mathf.Clamp(_bpQty, 1, max);
-            bool afford = s.Short(r.Inputs) == null;   // "1/1" when not even one can be paid for reads as "ready"
+            bool afford = s.Short(r.Inputs, 1, true) == null;   // "1/1" when not even one can be paid for reads as "ready"
             if (Content.IsPerk(r.Id))
             {
                 // A camp improvement is built once: no quantity to choose.

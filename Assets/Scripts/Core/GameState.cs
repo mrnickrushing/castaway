@@ -134,13 +134,15 @@ namespace LastTide.Core
         public double savedAt;              // real time (unix seconds) of the last save, for the iCloud copy
         public bool noReminders;            // the player turned reminder notifications off (settings)
         public int piecesBest;              // the most building pieces that ever stood at once
+        public int pace;                    // 2: a game begun with the slower opening (Session.Settled, DayPhase); 0 in older saves
+        public double seenAt;               // the last real moment it was played (Session.WhileAway)
         public int settleDay;               // the local day events were last looked over
         public string postMat;              // the island material this trading post rotation offers
         public int bottleDay = -1;          // the last local day the beach's bottle was opened (Session.Tides)
 
         public static GameState New()
         {
-            var s = new GameState();
+            var s = new GameState { pace = 2 };
             for (int i = 0; i < Content.BackpackSlots; i++) s.backpack.Add(new Slot());
             for (int i = 0; i < Content.ChestSlots; i++) s.chest.Add(new Slot());
             for (int i = 0; i < 4; i++) s.gear.Add(new Slot());

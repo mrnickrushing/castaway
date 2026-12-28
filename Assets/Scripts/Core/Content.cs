@@ -149,13 +149,13 @@ namespace LastTide.Core
             Build("shelter", "Palm Shelter", "Rest to heal. You wake up here if you fall.", I("wood", 12), I("fiber", 10), I("cloth", 2));
             Build("workbench", "Workbench", "Craft tools, weapons, clothes and planks.", I("wood", 14), I("stone", 8), I("scrap", 4));
             Build("raincatcher", "Rain Catcher", "Collects fresh water over time.", I("wood", 8), I("cloth", 3), I("scrap", 2));
-            Build("radio", "Ship's Radio", "Listen for other survivors calling for help.", I("scrap", 8), I("rope", 2), I("cloth", 2));
+            Build("radio", "Ship's Radio", "Listen for other survivors calling for help.", I("scrap", 6), I("rope", 2), I("cloth", 2));
             Build("chest", "Sea Chest", "Store what you can't carry. Safe if you fall.", I("wood", 16), I("scrap", 3), I("rope", 2));
 
             // Harvestable things
             Node("palm", "Palm Tree", ToolUse.Chop, 1.5f, 4, 150f, new[] { I("wood", 3) }, new[] { I("coconut", 2) });
             Node("driftwood", "Driftwood", ToolUse.None, 1.4f, 2, 120f, new[] { I("wood", 2) }, null);
-            Node("stones", "Loose Stones", ToolUse.None, 1.4f, 2, 120f, new[] { I("stone", 2) }, null);
+            Node("stones", "Loose Stones", ToolUse.None, 1.4f, 2, 120f, new[] { I("stone", 3) }, null);   // one pile is enough for the campfire
             Node("boulder", "Boulder", ToolUse.Mine, 1.8f, 4, 200f, new[] { I("stone", 4) }, new[] { I("scrap", 1) });
             Node("bush", "Fern Bush", ToolUse.None, 1.2f, 2, 90f, new[] { I("fiber", 3) }, null);
             Node("berrybush", "Berry Bush", ToolUse.None, 1.2f, 2, 150f, new[] { I("berries", 2), I("fiber", 1) }, null);

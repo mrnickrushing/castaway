@@ -296,12 +296,11 @@ namespace LastTide.Core
             var job = Job(r.Station);
             if (job != null && job.doneAt <= Now) return Content.NameOf(Content.Recipes[job.recipe].Output) + " ready: make room in your backpack";
             if (job != null) return r.Station == "hand" ? "Your hands are busy: wait for this one" : "The " + StationName(r.Station).ToLower() + " is busy";
-            return Short(r.Inputs, qty);
+            return Short(r.Inputs, qty, true);
         }
 
         /// <summary>"Need 1 Stone, 2 Plant Fiber": what the backpack is short of to pay <paramref name="cost"/>
-        /// <paramref name="times"/> over, or null when it can pay. Crafting pays from the backpack only; building and
-        /// upgrades also from the camp's storage (<paramref name="storages"/>). Long maths: a huge quantity must not wrap.</summary>
+        /// <paramref name="times"/> over, or null when it can pay. Everything at camp also pays from its storage (<paramref name="storages"/>). Long maths: a huge quantity must not wrap.</summary>
         public string Short(ItemCount[] cost, long times = 1, bool storages = false)
         {
             var miss = new List<string>();
@@ -326,7 +325,7 @@ namespace LastTide.Core
         {
             var r = Content.Recipes[recipe];
             int n = 99;
-            foreach (var c in r.Inputs) n = Math.Min(n, Count(c.id) / c.n);
+            foreach (var c in r.Inputs) n = Math.Min(n, CountAll(c.id) / c.n);
             return Math.Max(1, Math.Min(n, Content.IsPerk(recipe) ? 1 : 20));  // an improvement is built once
         }
 
@@ -334,7 +333,7 @@ namespace LastTide.Core
         {
             if (qty < 1 || CraftBlocked(recipe, qty) != null || (Content.IsPerk(recipe) && qty > 1)) return false;
             var r = Content.Recipes[recipe];
-            foreach (var c in r.Inputs) Inventory.Remove(State.backpack, c.id, c.n * qty);
+            if (!Pay(r.Inputs.Select(c => Content.I(c.id, c.n * qty)).ToArray())) return false;
             State.jobs.Add(new JobState { station = r.Station, recipe = recipe, doneAt = Now + r.Seconds * qty / StationSpeed(r.Station), count = r.Count * qty });
             AddXp(4 * qty);
             Changed?.Invoke();

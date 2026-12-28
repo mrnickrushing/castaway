@@ -17,14 +17,17 @@ namespace LastTide.Core
         public const float NightShare = 1 / 3f;
 
         /// <summary>0..1 through the day, 0 = dawn. Night is the last third.</summary>
-        public float DayPhase { get { return (float)((State.time + DayLength * 0.1) % DayLength / DayLength); } }
+        public float DayPhase { get { return (float)((SkyTime + DayLength * 0.1) % DayLength / DayLength); } }
+        /// <summary>The first morning lasts six minutes longer: night used to fall during the first voyage.</summary>
+        double SkyTime { get { return State.pace >= 2 ? Math.Max(0, State.time - FirstMorning) : State.time; } }
+        public const float FirstMorning = 6 * 60;
         public bool IsNight { get { return DayPhase > 1 - NightShare; } }
-        public int Day { get { return 1 + (int)((State.time + DayLength * 0.1) / DayLength); } }
+        public int Day { get { return 1 + (int)((SkyTime + DayLength * 0.1) / DayLength); } }
 
         /// <summary>The first stretch of a new game keeps to survival: the season pass, the trading post, the shop and
-        /// the radio stay out of sight until the shelter stands and a night has passed (or level 3, for older saves).
-        /// Days and levels only go up, so once settled always settled.</summary>
-        public bool Settled { get { return (Built("shelter") && Day >= 2) || State.level >= 3; } }
+        /// the radio stay out of sight until Old Tomas is saved (or level 6, or two nights under a roof). Older saves keep
+        /// their rule: a night, or level 3, which new players passed after two minutes. Once settled always settled.</summary>
+        public bool Settled { get { return State.pace >= 2 ? Flag("done_keeper") || State.level >= 6 || (Built("shelter") && Day >= 3) : (Built("shelter") && Day >= 2) || State.level >= 3; } }
 
         /// <summary>How far an animal or raider notices the castaway: further at night, much less when sneaking.</summary>
         public float AggroScale(bool sneaking) { return (IsNight ? NightAggro : 1f) * (sneaking ? 0.45f : 1f) * AggroMood; }

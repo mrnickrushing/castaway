@@ -91,6 +91,7 @@ namespace LastTide.Game
             s.Died += PassOut;
             s.PlanFound += ShowPlan;
             s.BottleOpened += ShowBottle;
+            s.CameBack += () => { if (s.AtHome) Say("You", "Morning. The palms have grown back" + (s.Built("raincatcher") ? " and the rain catcher is full." : ".")); };
             s.LevelUp += l => { _levelFlash = 2f; Sfx.Play("levelup"); };
         }
 
@@ -298,7 +299,7 @@ namespace LastTide.Game
             foreach (var it in left)
             {
                 if (sb.Length > 0) sb.Append("  <color=#FFFFFF66>\u00B7</color>  ");
-                int have = Mathf.Min(s.Count(it.id), it.n);
+                int have = Mathf.Min(s.CountAll(it.id), it.n);
                 sb.Append(have >= it.n ? "<color=#8FE3A8>" : "<color=#FFE6A8>").Append(Content.Items[it.id].Name).Append(' ')
                   .Append(have).Append('/').Append(it.n).Append("</color>");
             }
@@ -317,7 +318,7 @@ namespace LastTide.Game
                 if (r.Count > 0)
                 {
                     var it = r[0];
-                    int short_ = it.n - s.Count(it.id);
+                    int short_ = it.n - s.CountAll(it.id);
                     var recipe = GuideArrow.RecipeFor(it.id);
                     string name = Content.Items[it.id].Name;
                     // Crafted materials say so: "craft 2 Rope", and where (CRAFT anywhere, or at the workbench).
@@ -343,10 +344,12 @@ namespace LastTide.Game
             {
                 var rc = Content.Recipes[q.Craft];
                 foreach (var c in rc.Inputs)
-                    if (s.Count(c.id) < c.n) { need = "  <size=24><color=#8FE3A8>need " + (c.n - s.Count(c.id)) + " more " + Content.Items[c.id].Name + "</color></size>"; break; }
+                    if (s.CountAll(c.id) < c.n) { need = "  <size=24><color=#8FE3A8>need " + (c.n - s.CountAll(c.id)) + " more " + Content.Items[c.id].Name + "</color></size>"; break; }
                 if (need == "" && s.Job(rc.Station) == null) need = "  <size=24><color=#8FE3A8>ready: tap " + (rc.Station == "hand" ? "CRAFT" : "the " + Session.StationName(rc.Station).ToLower()) + "</color></size>";
             }
-            _questText.text = "<color=#FFC24A>\u2022</color>  " + q.Label(s) + need;
+            var aside = s.Aside();
+            _questText.text = "<color=#FFC24A>\u2022</color>  " + (aside != null ? aside.Text : q.Label(s) + need);
+            _questCard.sizeDelta = new Vector2(620, aside != null && aside.Text.IndexOf('\n') >= 0 ? 166 : 130);
             _questText.gameObject.SetActive(!_questFolded);
             _questCard.anchoredPosition = new Vector2(_questFolded ? -540 : 0, MapOpen ? -215 : -170) * _hudK;
             if (_questFlash > 0)

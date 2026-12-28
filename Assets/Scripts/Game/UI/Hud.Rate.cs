@@ -12,7 +12,7 @@ namespace LastTide.Game
     public sealed partial class Hud
     {
         const string RateAskedPref = "lt_rate_asked";
-        const int RateFromLevel = 4;
+        const int RateFromLevel = 6;
         public const string ReviewUrl = "https://apps.apple.com/app/id6832382482?action=write-review";
         /// <summary>Google Play: the Play Store app's page for the game, and the web page where there's no Play Store.</summary>
         public const string PlayPackage = "com.rushingtech.lasttide";

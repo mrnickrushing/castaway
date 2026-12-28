@@ -126,7 +126,7 @@ namespace LastTide.Core
             SeasonCheck();
             int before = SeasonLevel;
             State.seasonPts = Math.Min(State.seasonPts + n, (Season.Levels - 1) * Season.PointsPerLevel + Season.PointsPerLevel);
-            if (SeasonLevel > before) Toast?.Invoke("Season level " + SeasonLevel + "!");
+            if (SeasonLevel > before && Settled) Toast?.Invoke("Season level " + SeasonLevel + "!");
         }
 
         public int TakesLeft { get { return State.takesDay >= Today ? Math.Max(0, Season.TakesPerDay - State.takes) : Season.TakesPerDay; } }
@@ -265,7 +265,7 @@ namespace LastTide.Core
                 var p = Progress(r, true);
                 int before = EventWaiting(r);
                 p.n += n;
-                if (EventWaiting(r) > before) Toast?.Invoke(r.Def.Name + ": reward ready!");
+                if (EventWaiting(r) > before && Settled) Toast?.Invoke(r.Def.Name + ": reward ready!");
             }
         }
 

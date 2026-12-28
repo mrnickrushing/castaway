@@ -227,7 +227,8 @@ namespace LastTide.Game
                     else if (player != null && alive && _reachAtWindup && toPlayer < Reach + 4f)
                     {
                         Sfx.Play("swing", pos, 0.8f, 0.85f);
-                        Hud.Instance.Pop(player.transform.position + Vector3.up * 2f, "DODGED", new Color(0.75f, 0.95f, 1f));
+                        player.Dodged();
+                        Hud.Instance.Pop(player.transform.position + Vector3.up * 2f, "DODGED: STRIKE!", new Color(0.75f, 0.95f, 1f));
                     }
                 }
                 if (_attack >= 1) _attack = -1;

@@ -10,8 +10,8 @@ namespace LastTide.Game
     /// hour on Wreck Cove: the stick, the green rings, the guide card, the backpack, building at a site, the meters,
     /// crafting and the first fight, then a send-off card. The screen dims round a soft spotlight on what matters (a
     /// button, or a ring out in the world), a hand points at it, and a bubble with the castaway's portrait says what
-    /// to do. Steps that only explain something hold the world still and wait for NEXT; the rest let the game run
-    /// and move on when the player has done the thing. Progress is saved in <see cref="GameState.tutorial"/>; SKIP
+    /// to do. Lines that only explain something go by themselves after a few seconds; the island never stops for them
+    /// and the rest move on when the player has done the thing. Progress is saved in <see cref="GameState.tutorial"/>; SKIP
     /// ends it, and saves already past the first hunt never see it.
     /// </summary>
     public sealed partial class Hud
@@ -24,14 +24,14 @@ namespace LastTide.Game
 
         RectTransform _tutLayer, _coach, _tutHand, _tutDotRow, _tutCard;
         Image _tutDim; Material _tutMat;
-        Text _coachText; Button _coachNext;
+        Text _coachText;
         TutHole _tutHole;
         Tut _tutShown = Tut.Done; string _tutSay = ""; float _tutType, _tutPop, _tutStepT;
         Vector4 _hole, _holeGoal; float _dimA;
         Vector3 _tutFrom; bool _tutFromSet;
         bool _tutHold;
 
-        /// <summary>The tutorial is showing something to read (a NEXT step or its card): the world waits.</summary>
+        /// <summary>The tutorial is showing its send-off card: the world waits.</summary>
         bool TutorialHolding { get { return _tutHold; } }
 
         Tut TutStep
@@ -97,8 +97,6 @@ namespace LastTide.Game
                 var d = UIKit.Img("Dot", _tutDotRow, UIKit.Circle, Color.white);
                 d.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(i * 30, 0), new Vector2(16, 16));
             }
-            _coachNext = UIKit.Button("Next", _coach, "NEXT", new Color(0.8f, 0.62f, 0.12f), TutNext, 32);
-            ((RectTransform)_coachNext.transform).Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-20, 14), new Vector2(190, 76));
             var skip = UIKit.Button("Skip", _coach, "SKIP", new Color(0, 0, 0, 0), () => { Telemetry.Record("Tutorial.skipped", ("Tutorial.at", TutStep.ToString())); EndTutorial(true); }, 22);
             ((RectTransform)skip.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -10), new Vector2(110, 42));
             skip.GetComponentInChildren<Text>().color = new Color(1, 1, 1, 0.55f);
@@ -123,17 +121,8 @@ namespace LastTide.Game
             GameRoot.Instance.Save();
         }
 
-        /// <summary>Ends the tutorial now (the PlayBot does, so it never waits on a NEXT).</summary>
+        /// <summary>Ends the tutorial now (the PlayBot does).</summary>
         public void SkipTutorial() { if (TutStep != Tut.Done) EndTutorial(); }
-
-        void TutNext()
-        {
-            var s = TutStep;
-            if (s == Tut.Guide) TutStep = Tut.Bag;
-            else if (s == Tut.Bag) TutStep = Tut.Build;
-            else if (s == Tut.Meters) TutStep = Tut.Craft;
-            GameRoot.Instance.Save();
-        }
 
         /// <summary>Something else has the screen (a panel, the map, a story card...): the tutorial waits.</summary>
         bool TutorialWaits(Tut step)
@@ -189,9 +178,11 @@ namespace LastTide.Game
             if (_tutCard != null) { Destroy(_tutCard.gameObject); _tutCard = null; }
             _coach.gameObject.SetActive(true);
 
-            // What to say, what to light up, whether the world waits for NEXT, and how the hand moves.
+            // What to say, what to light up and how the hand moves. A line there's nothing to do for (read: the step after
+            // it) goes by itself once it has been up long enough to read; the island never stops for it.
+            var read = step;
             RectTransform[] targets = null; Spot spot = null;
-            string say; bool next = false, hand = true, drag = false; float dim = TutDim.a;
+            string say; bool hand = true, drag = false; float dim = TutDim.a;
             switch (step)
             {
                 case Tut.Move:
@@ -210,12 +201,12 @@ namespace LastTide.Game
                     _questFolded = false;   // it points at the card
                     targets = new[] { _questCard };
                     say = "One thing at a time. What I need next is always written <color=#FFD15C>here</color>, and the arrow leads the way.";
-                    next = true; hand = false;
+                    read = Tut.Bag; hand = false; dim = 0.25f;
                     break;
                 case Tut.Bag:
                     targets = new[] { (RectTransform)_islandUi.Find("BAG") };
                     say = "Everything I gather goes in my <color=#FFD15C>BAG</color>. The first 5 slots are pockets: I keep those even if I pass out.";
-                    next = true;
+                    read = Tut.Build; dim = 0.25f;
                     break;
                 case Tut.Build:
                     spot = NearestSpot("campfire", 60);
@@ -227,7 +218,7 @@ namespace LastTide.Game
                 case Tut.Meters:
                     targets = new[] { _healthText.rectTransform, (RectTransform)_healthFill.transform.parent, (RectTransform)_foodFill.transform.parent, (RectTransform)_waterFill.transform.parent };
                     say = "Health, food and water. Keep them up: eat and drink from the <color=#FFD15C>BAG</color>, and rest in a shelter to heal.";
-                    next = true; hand = false;
+                    read = Tut.Craft; hand = false; dim = 0.25f;
                     break;
                 case Tut.Craft:
                 {
@@ -273,8 +264,8 @@ namespace LastTide.Game
                 }
             }
 
-            // The world holds still while there's something to read and NEXT to tap.
-            _tutHold = next;
+            _tutHold = false;
+            if (read != step && _tutStepT > 7f) TutStep = read;
 
             // The hole: round the buttons, or round a ring out in the world.
             Vector4 goal = Vector4.zero;
@@ -284,7 +275,7 @@ namespace LastTide.Game
             _holeGoal = goal;
             float k = 1 - Mathf.Exp(-Time.unscaledDeltaTime * 12);
             if (_hole.z <= 0 || _holeGoal.z <= 0) _hole = _holeGoal; else _hole = Vector4.Lerp(_hole, _holeGoal, k);
-            _dimA = Mathf.Lerp(_dimA, any || next ? (next ? 0.66f : dim) : 0f, k);
+            _dimA = Mathf.Lerp(_dimA, any ? dim : 0f, k);
             if (_tutMat != null)
             {
                 _tutMat.SetVector("_Hole", _hole);
@@ -292,9 +283,9 @@ namespace LastTide.Game
                 _tutMat.SetColor("_Color", new Color(TutDim.r, TutDim.g, TutDim.b, _dimA));
                 _tutMat.SetFloat("_RimAlpha", !any ? 0f : 0.55f + 0.3f * Mathf.Sin(Time.unscaledTime * 4));
             }
-            // Only NEXT steps catch taps (round the hole); otherwise the island stays playable under the dimming.
-            _tutDim.raycastTarget = next;
-            _tutHole.Hole = _hole; _tutHole.Block = next; _tutHole.Layer = _tutLayer;
+            // The island stays playable under the dimming.
+            _tutDim.raycastTarget = false;
+            _tutHole.Hole = _hole; _tutHole.Block = false; _tutHole.Layer = _tutLayer;
 
             // The hand: taps on a button, presses into a ring, or drags the stick.
             _tutHand.gameObject.SetActive(hand && any);
@@ -340,8 +331,6 @@ namespace LastTide.Game
             _coach.anchoredPosition = Vector2.Lerp(_coach.anchoredPosition, new Vector2(bx, by), _tutPop < 0.05f ? 1 : k);
             _tutPop = Mathf.Min(1, _tutPop + Time.unscaledDeltaTime * 4);
             _coach.localScale = Vector3.one * PopIn(_tutPop);
-            _coachNext.gameObject.SetActive(next && _tutType > 20);
-            _coachText.rectTransform.offsetMin = new Vector2(222, next ? 92 : 58);   // clear of NEXT
             int dot = Mathf.Clamp((int)step, 0, TutDots - 1);
             for (int i = 0; i < _tutDotRow.childCount; i++)
                 _tutDotRow.GetChild(i).GetComponent<Image>().color = i == dot ? TutGold : i < dot ? new Color(TutGold.r, TutGold.g, TutGold.b, 0.5f) : new Color(1, 1, 1, 0.18f);

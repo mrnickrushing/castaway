@@ -21,7 +21,7 @@ namespace LastTide.Core
             if (i == null || i.Location != location || HasPlan(i)) return false;
             SetFlag("plan_" + location);
             TripPlan(location);
-            AddXp(25);
+            AddXp(50);
             PlanFound?.Invoke(i);
             Changed?.Invoke();
             return true;
@@ -41,6 +41,7 @@ namespace LastTide.Core
         {
             if (HasPerk(perk)) return;
             SetFlag(perk);
+            AddXp(80);
             if (perk == "perk_chest") for (int k = 0; k < ChestBrace; k++) State.chest.Add(new Slot());
             var i = Content.IslandOf(perk);
             Toast?.Invoke(Content.NameOf(perk) + " built: " + (i != null ? i.Effect : ""));

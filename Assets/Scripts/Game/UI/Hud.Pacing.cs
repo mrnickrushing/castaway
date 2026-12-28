@@ -93,7 +93,6 @@ namespace LastTide.Game
             // The opening view has the screen to itself.
             bool opening = CameraRig.Instance != null && CameraRig.Instance.OnVista;
             PlaceName(opening ? CameraRig.Instance.VistaShown : 0);
-            _stickBase.localScale = opening ? Vector3.zero : Vector3.one;
             _field.blocksRaycasts = !opening;
             _field.alpha = opening ? 0 : Mathf.MoveTowards(_field.alpha, 1, Time.unscaledDeltaTime * 2);
             bool now = _returning || G.Session.Settled && QuestPast("cook");
