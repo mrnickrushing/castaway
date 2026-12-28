@@ -34,6 +34,8 @@ namespace LastTide.Game
         /// sneak; a row of small menu buttons along the bottom; AUTO beside the stick. Top right: gift and settings by
         /// the minimap, the map under it.
         /// </summary>
+        static readonly Color Disc = new Color(0.05f, 0.19f, 0.22f, 0.94f), Brass = new Color(1f, 0.8f, 0.3f, 0.9f);
+
         void BuildButtons(RectTransform safe)
         {
             _handBtn = ActionButton(safe, "hand", new Vector2(-190, 70), 180, () => Player.Instance.Interact(), new Color(0.08f, 0.24f, 0.26f, 0.9f));
@@ -51,54 +53,60 @@ namespace LastTide.Game
             float x = -420;
             foreach (var (sym, label, act) in new (string, string, System.Action)[] { ("pack", "BAG", ToggleBag), ("craft", "CRAFT", () => OpenBlueprints()), ("build", "BUILD", () => EnterBuild()), ("path", "PATH", () => OpenPath()) })
             {
-                var b = UIKit.Button(label, safe, null, new Color(0, 0, 0, 0), act);
+                // Solid discs in a brass rim, like the season's and the chest's: bare white icons vanished over grass and sand.
+                var b = UIKit.Button(label, safe, null, Disc, act);
+                b.GetComponent<Image>().sprite = UIKit.Circle; b.GetComponent<Image>().type = Image.Type.Simple;
                 var rt = (RectTransform)b.transform;
-                rt.Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(x, 22), new Vector2(96, 96));
-                var ic = UIKit.Img("Icon", b.transform, UIKit.Symbol(sym), new Color(0.88f, 0.9f, 0.88f)); ic.rectTransform.Fill(18);
-                ic.rectTransform.offsetMin = new Vector2(24, 30); ic.rectTransform.offsetMax = new Vector2(-24, -8);
+                rt.Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(x, 26), new Vector2(104, 104));
+                UIKit.Img("Ring", rt, UIKit.RingSprite, Brass).rectTransform.Fill(1);
+                var ic = UIKit.Img("Icon", b.transform, UIKit.Symbol(sym), new Color(1f, 0.96f, 0.86f));
+                ic.rectTransform.Fill(); ic.rectTransform.offsetMin = new Vector2(26, 32); ic.rectTransform.offsetMax = new Vector2(-26, -20);
                 // The guide and Help name these buttons ("tap CRAFT"), so each carries its name under the icon.
-                var cap = UIKit.Label("Caption", b.transform, label, 20, new Color(0.88f, 0.9f, 0.88f), TextAnchor.LowerCenter);
+                var cap = UIKit.Label("Caption", b.transform, label, 24, Color.white, TextAnchor.LowerCenter);
                 cap.rectTransform.anchorMin = new Vector2(0, 0); cap.rectTransform.anchorMax = new Vector2(1, 0); cap.rectTransform.pivot = new Vector2(0.5f, 0);
-                cap.rectTransform.anchoredPosition = new Vector2(0, 2); cap.rectTransform.sizeDelta = new Vector2(12, 26); // a fixed strip: phones can't grow it over the icon
-                UIKit.Outlined(cap, 1.5f);
+                cap.rectTransform.anchoredPosition = new Vector2(0, -10); cap.rectTransform.sizeDelta = new Vector2(12, 30); // a fixed strip: phones can't grow it over the icon
+                UIKit.Outlined(cap, 2f);
                 if (label == "BUILD") _buildButton = rt;
                 if (label == "PATH") _pathBadge = Badge(rt);
                 if (label == "BAG") BagWarning(rt);
-                x -= 104;
+                x -= 118;
             }
 
             // Top right: the season and events, gift, settings and the map.
-            var season = UIKit.Button("Season", safe, null, new Color(0.08f, 0.1f, 0.1f, 0.6f), () => OpenSeason());
+            var season = UIKit.Button("Season", safe, null, Disc, () => OpenSeason());
             season.GetComponent<Image>().sprite = UIKit.Circle; season.GetComponent<Image>().type = Image.Type.Simple;
             var srt = (RectTransform)season.transform;
             srt.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-430, -20), new Vector2(96, 96));
-            var sring = UIKit.Img("Ring", srt, UIKit.RingSprite, new Color(1f, 0.8f, 0.3f, 0.9f)); sring.rectTransform.Fill(2);
+            var sring = UIKit.Img("Ring", srt, UIKit.RingSprite, Brass); sring.rectTransform.Fill(2);
             var si = UIKit.Img("I", srt, UIKit.Symbol("season"), Color.white); si.rectTransform.Fill(18);
             _seasonBadge = Badge(srt);
             // The trading post: the painted treasure chest on a round backing like the season button's.
-            var gift = UIKit.Button("Gift", safe, null, new Color(0.08f, 0.1f, 0.1f, 0.6f), OpenOffers);
+            var gift = UIKit.Button("Gift", safe, null, Disc, OpenOffers);
             gift.GetComponent<Image>().sprite = UIKit.Circle; gift.GetComponent<Image>().type = Image.Type.Simple;
             _later.Add(srt.gameObject); _later.Add(gift.gameObject);
             // The journal, under the season: island pages and feats, with a count of what's waiting to be claimed.
-            var journal = UIKit.Button("Journal", safe, null, new Color(0.08f, 0.1f, 0.1f, 0.6f), OpenJournal);
+            var journal = UIKit.Button("Journal", safe, null, Disc, OpenJournal);
             journal.GetComponent<Image>().sprite = UIKit.Circle; journal.GetComponent<Image>().type = Image.Type.Simple;
             var jrt = (RectTransform)journal.transform;
             jrt.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-436, -126), new Vector2(84, 84));
-            var jring = UIKit.Img("Ring", jrt, UIKit.RingSprite, new Color(1f, 0.8f, 0.3f, 0.9f)); jring.rectTransform.Fill(2);
+            var jring = UIKit.Img("Ring", jrt, UIKit.RingSprite, Brass); jring.rectTransform.Fill(2);
             var ji = UIKit.Img("I", jrt, UIKit.Symbol("check"), Color.white); ji.rectTransform.Fill(20);
             _journalBadge = Badge(jrt);
             _later.Add(jrt.gameObject);
             ((RectTransform)gift.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-330, -24), new Vector2(84, 84));
-            var gring = UIKit.Img("Ring", gift.transform, UIKit.RingSprite, new Color(1f, 0.8f, 0.3f, 0.9f)); gring.rectTransform.Fill(2);
+            var gring = UIKit.Img("Ring", gift.transform, UIKit.RingSprite, Brass); gring.rectTransform.Fill(2);
             var chest = UIKit.ItemArt("gold_chest");
             var gi = UIKit.Img("I", gift.transform, chest ?? UIKit.Symbol("gift"), chest != null ? Color.white : new Color(1f, 0.85f, 0.4f));
             gi.preserveAspect = true; gi.rectTransform.Fill(chest != null ? 10 : 18);
-            var gear = UIKit.Button("Settings", safe, null, new Color(0, 0, 0, 0), () => OpenHelp(2));
+            var gear = UIKit.Button("Settings", safe, null, new Color(0.05f, 0.19f, 0.22f, 0.6f), () => OpenHelp(2));
+            gear.GetComponent<Image>().sprite = UIKit.Circle; gear.GetComponent<Image>().type = Image.Type.Simple;
             ((RectTransform)gear.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-330, -110), new Vector2(80, 80));
-            var ge = UIKit.Img("I", gear.transform, UIKit.Symbol("gear"), Color.white); ge.rectTransform.Fill(8);
-            var help = UIKit.Button("Help", safe, "?", new Color(0, 0, 0, 0), () => OpenHelp(), 56);
+            var ge = UIKit.Img("I", gear.transform, UIKit.Symbol("gear"), Color.white); ge.rectTransform.Fill(14);
+            var help = UIKit.Button("Help", safe, "?", new Color(0.05f, 0.19f, 0.22f, 0.6f), () => OpenHelp(), 52);
+            help.GetComponent<Image>().sprite = UIKit.Circle; help.GetComponent<Image>().type = Image.Type.Simple;
             ((RectTransform)help.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-330, -200), new Vector2(80, 80));
-            RoundButton(safe, "map", "MAP", new Color(0.2f, 0.32f, 0.38f, 0.95f), OpenMap, new Vector2(-40, -400), 110, top: true);
+            RoundButton(safe, "map", "MAP", Disc, OpenMap, new Vector2(-40, -400), 110, top: true);
+            var mring = UIKit.Img("Ring", safe.Find("MAP"), UIKit.RingSprite, Brass); mring.rectTransform.Fill(1);
             BuildMinimap(safe);
         }
 

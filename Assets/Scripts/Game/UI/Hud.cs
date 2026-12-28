@@ -126,7 +126,7 @@ namespace LastTide.Game
             _levelBadge = UIKit.Outlined(UIKit.Label("N", tab.transform, "1", 26, Color.white, TextAnchor.MiddleCenter), 1.2f);
             _levelBadge.rectTransform.Fill();
             // A dark backing so the name and meters read on bright sand.
-            var plate = UIKit.Img("Meter plate", safe, UIKit.Round, new Color(0.04f, 0.06f, 0.06f, 0.5f));
+            var plate = UIKit.Card("Meter plate", safe, new Color(0.62f, 0.72f, 0.72f, 0.92f));
             plate.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(126, -14), new Vector2(456, 140));
             plate.transform.SetSiblingIndex(badge.transform.GetSiblingIndex());
             var box = UIKit.Rect("Meters", safe).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(146, -20), new Vector2(420, 140));
@@ -204,10 +204,12 @@ namespace LastTide.Game
         bool _questFolded;
 
         /// <summary>The guide on the left: the chapter in amber, the step under it; folds away with the arrows.</summary>
+        static readonly Color QuestBlue = new Color(0.04f, 0.16f, 0.19f, 0.95f);
+
         void BuildQuest(RectTransform safe)
         {
             _questCard = UIKit.Rect("Quest", safe).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -170), new Vector2(620, 130));
-            _questBack = UIKit.Img("Back", _questCard, Fade(), new Color(0.08f, 0.1f, 0.1f, 0.85f));
+            _questBack = UIKit.Img("Back", _questCard, Fade(), QuestBlue);
             _questBack.rectTransform.Fill();
             _questTitle = UIKit.Label("Title", _questCard, "", 32, UIKit.Amber, TextAnchor.UpperLeft, false);
             _questTitle.rectTransform.Fill(); _questTitle.rectTransform.offsetMin = new Vector2(40, 0); _questTitle.rectTransform.offsetMax = new Vector2(-60, -10);
@@ -355,7 +357,7 @@ namespace LastTide.Game
                 float pop = t > 0.78f ? (1 - t) / 0.22f : 0;   // a quick swell as the step completes
                 _questCard.localScale = Vector3.one * (1 + 0.07f * Mathf.Sin(pop * Mathf.PI));
             }
-            else { _questBack.color = new Color(0.08f, 0.1f, 0.1f, 0.85f); _questTitle.text = ChapterTitle(); _questCard.localScale = Vector3.one; }
+            else { _questBack.color = QuestBlue; _questTitle.text = ChapterTitle(); _questCard.localScale = Vector3.one; }
             _levelUp.gameObject.SetActive(s.LevelRewardsWaiting > 0 && !MapOpen);
             _levelUpText.text = s.LevelRewardsWaiting > 1 ? "LEVEL UP!  x" + s.LevelRewardsWaiting : "LEVEL UP!";  // one tap takes them all
             if (_levelUp.gameObject.activeSelf) _levelUp.GetChild(1).localScale = Vector3.one * (1 + 0.08f * Mathf.Sin(Time.time * 6));
@@ -592,16 +594,17 @@ namespace LastTide.Game
             }
             for (int i = used; i < _labels.Count; i++) _labels[i].gameObject.SetActive(false);
 
-            // Health bars over hurt boars.
+            // Name and health over whatever is after the castaway or has been hurt, clear of its head.
             int bars = 0;
             foreach (var b in Enemy.All)
             {
-                if (!b.Alive || !b.Hurt) continue;
-                var c = ToCanvas(b.transform.position + Vector3.up * 1.5f);
+                if (!b.Alive || !(b.Hurt || b.Angry)) continue;
+                var c = ToCanvas(b.transform.position + Vector3.up * (b.Top + 0.25f));
                 if (c.z < 0) continue;
                 var bar = BarAt(bars++);
                 bar.rectTransform.anchoredPosition = c;
                 bar.transform.GetChild(0).GetComponent<RectTransform>().anchorMax = new Vector2(b.Health01, 1);
+                bar.transform.GetChild(1).GetComponent<Text>().text = b.Def.Name;
             }
             for (int i = bars; i < _bars.Count; i++) _bars[i].gameObject.SetActive(false);
         }
@@ -624,10 +627,12 @@ namespace LastTide.Game
             while (_bars.Count <= i)
             {
                 var bg = UIKit.Img("Bar", _worldLayer, UIKit.Round, UIKit.Ink);
-                bg.rectTransform.Place(Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(110, 16));
+                bg.rectTransform.Place(Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(190, 26));
                 var f = UIKit.Img("Fill", bg.transform, UIKit.Round, UIKit.Red);
                 f.rectTransform.anchorMin = Vector2.zero; f.rectTransform.anchorMax = Vector2.one;
                 f.rectTransform.offsetMin = new Vector2(3, 3); f.rectTransform.offsetMax = new Vector2(-3, -3);
+                var n = UIKit.Outlined(UIKit.Label("Name", bg.transform, "", 28, Color.white, TextAnchor.LowerCenter), 2f);
+                n.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, 2), new Vector2(360, 40));
                 _bars.Add(bg);
             }
             _bars[i].gameObject.SetActive(true);
