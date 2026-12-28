@@ -104,9 +104,30 @@ namespace LastTide.Game
         {
             var s = G.Session;
             int free = s.FreeSlots;
-            var hint = UIKit.Label("Hint", _invSide, "Tap an item to see it. Tap it again (or USE) to eat, drink, hold or wear it.\n\n<color=#E8C66A>Pockets</color> are kept when you pass out; the rest of the backpack is left where you fell. Move things between them with TO POCKETS.", 28, new Color(1, 1, 1, 0.65f), TextAnchor.UpperCenter, false);
+            // What to do next and what it still takes: the reason to open the bag, before how the bag works.
+            var q = s.CurrentQuest;
+            float y = -34;
+            if (q != null)
+            {
+                var head = UIKit.Label("Next", _invSide, "NEXT STEP", 28, UIKit.Amber, TextAnchor.MiddleCenter);
+                head.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(620, 40));
+                var step = UIKit.Label("Step", _invSide, q.Label(s), 38, Color.white, TextAnchor.UpperCenter);
+                step.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y - 46), new Vector2(640, 96));
+                y -= 156;
+                var need = new List<string>(QuestNeeds());
+                int n = Mathf.Min(4, need.Count);
+                for (int i = 0; i < n; i++)
+                {
+                    var tile = UIKit.Slot("Need", _invSide).rectTransform;
+                    tile.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2((i - (n - 1) / 2f) * 150, y), new Vector2(136, 136));
+                    UIKit.ItemIcon(tile, need[i], 106);
+                    UIKit.Outlined(UIKit.Label("N", tile, s.Count(need[i]).ToString(), 30, Color.white, TextAnchor.LowerRight), 1.5f).rectTransform.Fill(10);
+                }
+                if (n > 0) y -= 156;
+            }
+            var hint = UIKit.Label("Hint", _invSide, "Tap an item to see it, again to use it.\n<color=#FFD15C>Pockets</color> stay with you if you pass out; the backpack is left where you fell.", 26, new Color(1, 1, 1, 0.8f), TextAnchor.UpperCenter, false);
             hint.supportRichText = true;
-            hint.rectTransform.Fill(40); hint.rectTransform.offsetMax = new Vector2(-40, -40); hint.rectTransform.offsetMin = new Vector2(40, 300);
+            hint.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y - 10), new Vector2(640, 130));
             var room = UIKit.Label("Room", _invSide, free == 0 ? "Backpack full" : free + " free slot" + (free == 1 ? "" : "s"), 34, free == 0 ? UIKit.Red : free <= 2 ? UIKit.Amber : UIKit.Sand, TextAnchor.MiddleCenter, false);
             room.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 240), new Vector2(560, 50));
             bool home = s.AtHome && s.Storages.GetEnumerator().MoveNext();

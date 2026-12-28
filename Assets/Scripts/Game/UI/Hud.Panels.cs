@@ -24,7 +24,8 @@ namespace LastTide.Game
         bool _recipeList;
         RectTransform _weaponSlot;
         string _weaponShown = "-";
-        const float Cell = 128;
+        /// <summary>An inventory tile: as large as the screen and the number of rows allow (<see cref="FitInventory"/>).</summary>
+        float Cell = 128;
 
         bool InvOpen { get { return _bagOpen || _station != null; } }
 
@@ -162,12 +163,9 @@ namespace LastTide.Game
             UIKit.Sheet(_inv);
             _inv.Fill();
             _inv.GetComponent<Image>().raycastTarget = true;
-            var head = UIKit.Img("Pack", _inv, UIKit.Symbol("pack"), new Color(0.85f, 0.85f, 0.8f));
-            head.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(230, -38), new Vector2(62, 62));
-            var title = UIKit.Label("Title", _inv, "INVENTORY", 48, new Color(0.9f, 0.9f, 0.85f), TextAnchor.MiddleLeft, false);
-            title.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(305, -38), new Vector2(400, 62));
+            UIKit.Title(_inv, "BACKPACK");
             var coinBox = UIKit.Img("Coins", _inv, null, new Color(0, 0, 0, 0.25f)).rectTransform;
-            coinBox.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(720, -40), new Vector2(300, 60));
+            coinBox.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(650, -30), new Vector2(300, 60));
             UIKit.ItemIcon(UIKit.Rect("Coin", coinBox).Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(4, 0), new Vector2(64, 64)), "doubloon", 64);
             _invCoins = UIKit.Label("N", coinBox, "0", 36, Color.white, TextAnchor.MiddleLeft, false);
             _invCoins.rectTransform.Fill(); _invCoins.rectTransform.offsetMin = new Vector2(80, 0);
@@ -185,7 +183,7 @@ namespace LastTide.Game
                 var b = UIKit.Button(labels[i], _invButtons, labels[i], i == 2 ? new Color(0.15f, 0.45f, 0.45f) : new Color(0.33f, 0.35f, 0.33f), acts[i], 38);
                 ((RectTransform)b.transform).Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(i * 205, 0), new Vector2(190, 84));
             }
-            _invSide = UIKit.Img("Side", _inv, null, new Color(0.14f, 0.16f, 0.15f, 1)).rectTransform;
+            _invSide = UIKit.Card("Side", _inv, Color.white).rectTransform;
             _invSide.anchorMin = new Vector2(0, 0); _invSide.anchorMax = new Vector2(1, 1);
             _invSide.offsetMin = new Vector2(1080, 130); _invSide.offsetMax = new Vector2(-240, -110);
             var x = UIKit.Button("Close", _inv, "X", new Color(0, 0, 0, 0), CloseAll, 80);
@@ -314,6 +312,7 @@ namespace LastTide.Game
             if (open)
             {
                 _invCoins.text = s.State.coins.ToString();
+                FitInventory();
                 InvGrid();
                 InvGear();
                 Clear(_invSide);
@@ -342,6 +341,20 @@ namespace LastTide.Game
         }
 
         // ------------------------------------------------------------------ the left: clothes, pockets, backpack
+
+        void FitInventory()
+        {
+            // Rows down (pockets, then the backpack) and six tiles across (clothes and five), leaving the side card at least 700.
+            int rows = 1 + (G.Session.State.backpack.Count - Content.PocketSlots + 4) / 5;
+            float w = _root.rect.width, h = _root.rect.height - 290 - (G.Session.State.waiting.Count > 0 ? 60 : 0);
+            Cell = Mathf.Floor(Mathf.Clamp(Mathf.Min(h / rows, (w - 1126) / 6), 104, 176));
+            _invGear.sizeDelta = new Vector2(Cell, 4 * Cell);
+            float x = 126 + Cell;
+            _invGrid.anchoredPosition = new Vector2(x, _invGrid.anchoredPosition.y);
+            _invGrid.sizeDelta = new Vector2(5 * Cell, _invGrid.sizeDelta.y);
+            _invButtons.anchoredPosition = new Vector2(x, _invButtons.anchoredPosition.y);
+            _invSide.offsetMin = new Vector2(x + 5 * Cell + 44, 130);
+        }
 
         void InvGrid()
         {
@@ -393,13 +406,12 @@ namespace LastTide.Game
 
         RectTransform SlotCell(RectTransform parent, Slot sl, Vector2 at, float size, bool selected, bool held, System.Action tap, bool quest = false)
         {
-            var b = UIKit.Button("Slot", parent, null, selected ? new Color(0.15f, 0.5f, 0.5f) : held ? new Color(0.3f, 0.45f, 0.25f) : new Color(0.12f, 0.13f, 0.12f), tap);
+            var b = UIKit.Button("Slot", parent, null, sl == null || sl.Empty ? new Color(1, 1, 1, 0.55f) : selected ? UIKit.Picked : held ? UIKit.InHand : Color.white, tap);
             var rt = (RectTransform)b.transform;
             rt.Place(new Vector2(0, 1), new Vector2(0, 1), at, new Vector2(size, size));
             var bi = b.GetComponent<Image>();
-            bi.sprite = null;
-            // A plain slot is a canvas card with a brass edge; the picked one and the one in hand stay solid colour.
-            if (!selected && !held && UIKit.Kit("card") != null) { bi.sprite = UIKit.Kit("card"); bi.type = Image.Type.Sliced; bi.color = Color.white; }
+            // Something on a sand tile (gold when picked, green when in hand); an empty place is only an outline.
+            bi.sprite = UIKit.Kit(sl == null || sl.Empty ? "card" : "slot"); bi.type = Image.Type.Sliced;
             if (sl == null || sl.Empty) return rt;
             UIKit.ItemIcon(b.transform, sl.id, size * 0.78f);
             var d = Content.Item(sl.id);
@@ -437,12 +449,12 @@ namespace LastTide.Game
                 var rt = SlotCell(_invGear, sl, new Vector2(0, -g * Cell), Cell - 6, false, false, () => { if (s.TakeOff(slot)) Sfx.Play("click"); });
                 if (sl.Empty)
                 {
-                    var t = UIKit.Label("Name", rt, names[g], 22, new Color(1, 1, 1, 0.35f), TextAnchor.MiddleCenter, false);
+                    var t = UIKit.Label("Name", rt, names[g], 22, new Color(1, 1, 1, 0.6f), TextAnchor.MiddleCenter, false);
                     t.rectTransform.Fill();
                 }
             }
             var armor = UIKit.Label("Armor", _invGear, "ARMOR " + s.Armor, 24, UIKit.Sand, TextAnchor.UpperCenter, false);
-            armor.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(-20, -4 * Cell - 10), new Vector2(160, 40));
+            armor.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -4 * Cell - 6), new Vector2(Cell, 40));
         }
 
         // ------------------------------------------------------------------ the right: item, storage, station
@@ -478,7 +490,8 @@ namespace LastTide.Game
             var sl = s.State.backpack[_sel];
             var d = Content.Item(sl.id);
             var icon = UIKit.Rect("Icon", _invSide).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -30), new Vector2(220, 220));
-            UIKit.ItemIcon(icon, sl.id, 220);
+            UIKit.Slot("Tile", icon).rectTransform.Fill();
+            UIKit.ItemIcon(icon, sl.id, 180);
             var name = UIKit.Label("Name", _invSide, d != null ? d.Name.ToUpper() : sl.id, 46, Color.white, TextAnchor.UpperCenter);
             name.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -262), new Vector2(560, 60));
             var lines = new List<string>();
@@ -566,7 +579,7 @@ namespace LastTide.Game
             var ar = UIKit.Label("A", choose.transform, _recipeList ? "v" : ">", 36, UIKit.Amber, TextAnchor.MiddleRight);
             ar.rectTransform.Fill(); ar.rectTransform.offsetMax = new Vector2(-20, 0);
             var area = UIKit.Rect("Area", _invSide);
-            area.anchorMin = Vector2.zero; area.anchorMax = Vector2.one; area.offsetMin = new Vector2(20, 120); area.offsetMax = new Vector2(-20, -160);
+            area.anchorMin = Vector2.zero; area.anchorMax = Vector2.one; area.offsetMin = new Vector2(20 + Mathf.Max(0, (_invSide.rect.width - 620) / 2), 120); area.offsetMax = new Vector2(-20, -160);
             var recipes = Content.Recipes.Values.Where(r => r.Station == station && s.Knows(r.Id)).ToList();
             if (_recipeList || _recipe == null)
             {
@@ -575,8 +588,9 @@ namespace LastTide.Game
                     var r = recipes[i];
                     string id = r.Id;
                     bool ok = s.Level(station) >= r.MinLevel;
-                    var cell = UIKit.Button("Recipe", area, null, id == _recipe ? new Color(0.15f, 0.5f, 0.5f) : new Color(0.12f, 0.13f, 0.12f), () => { _recipe = id; _qty = 1; _recipeList = false; _dirty = true; });
+                    var cell = UIKit.Button("Recipe", area, null, id == _recipe ? UIKit.Picked : ok ? Color.white : UIKit.Faded, () => { _recipe = id; _qty = 1; _recipeList = false; _dirty = true; });
                     ((RectTransform)cell.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2((i % 5) * 116, -(i / 5) * 116), new Vector2(110, 110));
+                    cell.GetComponent<Image>().sprite = UIKit.Kit("slot");
                     UIKit.ItemIcon(cell.transform, r.Output, 86);
                     if (!ok) { var lk = UIKit.Label("Lv", cell.transform, "LVL " + r.MinLevel, 22, UIKit.Red, TextAnchor.UpperRight); lk.rectTransform.Fill(4); }
                 }
@@ -589,7 +603,7 @@ namespace LastTide.Game
             {
                 var c = rec.Inputs[i];
                 int have = s.Count(c.id), need = c.n * _qty;
-                var slot = UIKit.Img("In", area, null, new Color(0.12f, 0.13f, 0.12f)).rectTransform;
+                var slot = UIKit.Slot("In", area).rectTransform;
                 slot.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, -i * 150), new Vector2(140, 140));
                 UIKit.ItemIcon(slot, c.id, 110);
                 var n = UIKit.Outlined(UIKit.Label("N", slot, have + "/" + need, 26, have >= need ? Color.white : new Color(1f, 0.5f, 0.45f), TextAnchor.LowerRight), 1.5f);
@@ -597,7 +611,7 @@ namespace LastTide.Game
             }
             var arrow = UIKit.Label("Arrow", area, ">", 80, new Color(1, 1, 1, 0.3f), TextAnchor.MiddleCenter);
             arrow.rectTransform.Place(new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2(250, -140), new Vector2(80, 100));
-            var outCell = UIKit.Img("Out", area, null, new Color(0.12f, 0.13f, 0.12f)).rectTransform;
+            var outCell = UIKit.Slot("Out", area).rectTransform;
             outCell.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(320, -60), new Vector2(180, 180));
             UIKit.ItemIcon(outCell, rec.Output, 150);
             var cnt = UIKit.Outlined(UIKit.Label("N", outCell, "x" + rec.Count * _qty, 30, Color.white, TextAnchor.LowerRight), 1.5f);

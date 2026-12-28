@@ -14,7 +14,7 @@ namespace LastTide.Game
     {
         RectTransform _bp, _bpGrid, _bpCard, _bpTabs;
         bool _bpOpen;
-        int _bpTab;
+        int _bpTab, _bpShown = -1;
         string _bpSel;
         int _bpQty = 1;
         static readonly string[] BpTabs = { "All", "Tools", "Weapons", "Clothes", "Food", "Materials", "Camp" };
@@ -26,13 +26,10 @@ namespace LastTide.Game
             UIKit.Sheet(_bp);
             _bp.Fill();
             _bp.GetComponent<Image>().raycastTarget = true;
-            var ic = UIKit.Img("Icon", _bp, UIKit.Symbol("craft"), new Color(0.9f, 0.9f, 0.85f));
-            ic.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(60, -30), new Vector2(60, 60));
-            var t = UIKit.Label("Title", _bp, "BLUEPRINTS", 52, new Color(0.9f, 0.9f, 0.85f), TextAnchor.MiddleLeft, false);
-            t.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(136, -30), new Vector2(500, 60));
+            UIKit.Title(_bp, "CRAFTING");
             _bpGrid = UIKit.Rect("Grid", _bp).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(220, -120), new Vector2(5 * 168, 800));
             _bpTabs = UIKit.Rect("Tabs", _bp).Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(220, 40), new Vector2(7 * 140, 100));
-            _bpCard = UIKit.Rect("Card", _bp).Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-250, 0), new Vector2(720, 1000));
+            _bpCard = UIKit.Rect("Card", _bp).Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-200, 0), new Vector2(720, 1000));
             var x = UIKit.Button("Close", _bp, "X", new Color(0, 0, 0, 0), () => { _bpOpen = false; _dirty = true; }, 80);
             ((RectTransform)x.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-70, -20), new Vector2(120, 120));
             _bp.gameObject.SetActive(false);
@@ -52,38 +49,45 @@ namespace LastTide.Game
             _bp.gameObject.SetActive(_bpOpen);
             if (!_bpOpen) return;
             var s = G.Session;
-            // The grid ends 1060 from the left and the card takes 970 from the right: on a canvas narrower than that
-            // (16:9 phones, iPads) the grid moves left so the card doesn't cover its last column.
-            float gx = _root.rect.width >= 2050 ? 220 : 60;
-            _bpGrid.anchoredPosition = new Vector2(gx, _bpGrid.anchoredPosition.y);
-            _bpTabs.anchoredPosition = new Vector2(gx, _bpTabs.anchoredPosition.y);
+            // Five across, as large as the space beside the card (its 920 from the right) allows; the list scrolls.
+            const int cols = 5;
+            float step = Mathf.Floor(Mathf.Min(236, (_root.rect.width - 920 - 60 - 30) / cols)), rowH = step + 46;
+            _bpGrid.anchoredPosition = new Vector2(60, -122);
+            _bpGrid.sizeDelta = new Vector2(cols * step, _root.rect.height - 122 - 156);
+            _bpTabs.anchoredPosition = new Vector2(60, _bpTabs.anchoredPosition.y);
+            var was = _bpGrid.childCount > 0 ? (RectTransform)_bpGrid.GetChild(_bpGrid.childCount - 1) : null;
+            float scrolled = was != null && _bpShown == _bpTab ? was.anchoredPosition.y : 0;
+            _bpShown = _bpTab;
             Clear(_bpGrid); Clear(_bpTabs); Clear(_bpCard);
+            var page = UIKit.Scroller(_bpGrid);
             for (int i = 0; i < BpTabs.Length; i++)
             {
                 int k = i;
-                var b = UIKit.Button("Tab", _bpTabs, null, i == _bpTab ? new Color(0.15f, 0.5f, 0.5f) : new Color(0.12f, 0.13f, 0.12f), () => { _bpTab = k; RefreshBlueprints(); });
+                var b = UIKit.Button("Tab", _bpTabs, null, i == _bpTab ? UIKit.Picked : UIKit.Faded, () => { _bpTab = k; RefreshBlueprints(); });
                 ((RectTransform)b.transform).Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(i * 140, 0), new Vector2(132, 96));
-                b.GetComponent<Image>().sprite = null;
+                b.GetComponent<Image>().sprite = UIKit.Kit("slot");
                 if (i == 0) { var im = UIKit.Img("I", b.transform, UIKit.Symbol("craft"), Color.white); im.rectTransform.Fill(20); }
                 else UIKit.ItemIcon(b.transform, BpIcons[i], 76);
             }
             var list = Content.Recipes.Values.Where(r => s.Knows(r.Id) && (_bpTab == 0 || Content.CategoryOf(r) == BpTabs[_bpTab]) && r.Id != "nails_iron")
                 .OrderBy(r => s.Level(r.Station) >= r.MinLevel ? 0 : 1).ThenBy(r => r.Station == "hand" ? 0 : 1).ToList();
-            for (int i = 0; i < list.Count && i < 20; i++)
+            UIKit.ScrollHeight(page, (list.Count + cols - 1) / cols * rowH);
+            page.anchoredPosition = new Vector2(0, scrolled);
+            for (int i = 0; i < list.Count; i++)
             {
                 var r = list[i];
                 string id = r.Id;
                 bool can = s.Level(r.Station) >= r.MinLevel;
-                var cell = UIKit.Button("Bp", _bpGrid, null, id == _bpSel ? new Color(0.15f, 0.5f, 0.5f) : new Color(0.13f, 0.14f, 0.13f), () => { _bpSel = id; _bpQty = 1; RefreshBlueprints(); });
-                ((RectTransform)cell.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2((i % 5) * 168, -(i / 5) * 190), new Vector2(160, 182));
-                cell.GetComponent<Image>().sprite = null;
-                var icon = UIKit.Rect("I", cell.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(104, 104));
-                UIKit.ItemIcon(icon, r.Output, 104);
+                var cell = UIKit.Button("Bp", page, null, id == _bpSel ? UIKit.Picked : can ? Color.white : UIKit.Faded, () => { _bpSel = id; _bpQty = 1; RefreshBlueprints(); });
+                ((RectTransform)cell.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2((i % cols) * step, -(i / cols) * rowH), new Vector2(step - 10, rowH - 10));
+                cell.GetComponent<Image>().sprite = UIKit.Kit("slot");
+                var icon = UIKit.Rect("I", cell.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -12), new Vector2(rowH - 104, rowH - 104));
+                UIKit.ItemIcon(icon, r.Output, rowH - 104);
                 // The name on its own dark band under the picture (a phone's larger type used to run up over it).
-                var band = UIKit.Img("Band", cell.transform, null, new Color(0, 0, 0, 0.32f));
-                band.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(160, 72)); band.raycastTarget = false;
-                var nm = UIKit.Label("N", band.transform, Content.NameOf(r.Output), 22, can ? Color.white : new Color(1, 1, 1, 0.45f), TextAnchor.MiddleLeft, false);
-                nm.rectTransform.Fill(); nm.rectTransform.offsetMin = new Vector2(8, 2); nm.rectTransform.offsetMax = new Vector2(-4, -2);
+                var band = UIKit.Img("Band", cell.transform, null, new Color(0.2f, 0.14f, 0.09f, 0.94f));
+                band.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 6), new Vector2(step - 22, 72)); band.raycastTarget = false;
+                var nm = UIKit.Label("N", band.transform, Content.NameOf(r.Output), 24, can ? Color.white : new Color(1, 1, 1, 0.6f), TextAnchor.MiddleCenter, false);
+                nm.rectTransform.Fill(); nm.rectTransform.offsetMin = new Vector2(4, 2); nm.rectTransform.offsetMax = new Vector2(-4, -2);
                 if (!can)
                 {
                     foreach (var g in cell.GetComponentsInChildren<Image>()) if (g.name == "Icon") g.color = new Color(1, 1, 1, 0.35f);
@@ -150,11 +154,11 @@ namespace LastTide.Game
             {
                 var c = r.Inputs[i];
                 int have = s.Count(c.id), need = c.n * _bpQty;
-                var cell = UIKit.Img("Cost", _bpCard, null, new Color(0.13f, 0.14f, 0.13f)).rectTransform;
+                var cell = UIKit.Slot("Cost", _bpCard).rectTransform;
                 cell.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2((i - (r.Inputs.Length - 1) / 2f) * 140, -580), new Vector2(128, 128));
                 UIKit.ItemIcon(cell, c.id, 100);
                 var n = UIKit.Outlined(UIKit.Label("N", cell, have + "/" + need, 28, have >= need ? Color.white : new Color(1f, 0.5f, 0.45f), TextAnchor.LowerRight), 1.5f);
-                n.rectTransform.Fill(6);
+                n.rectTransform.Fill(10);
             }
             int max = s.MaxCraft(r.Id);
             _bpQty = Mathf.Clamp(_bpQty, 1, max);

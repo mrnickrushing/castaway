@@ -3,12 +3,14 @@
 
     python3 Tools/art/ui_kit.py
 
-  canvas.png  tarred sailcloth, a seamless tile for panel backgrounds (Image.Type.Tiled)
+  canvas.png  lagoon-blue sailcloth, a seamless tile for panel backgrounds (Image.Type.Tiled)
   frame.png   a driftwood frame with lashed brass corners, 9-sliced (border in UIKit.Kit) and hollow in the middle
   button.png  a light, slightly worn plank-and-canvas button with a top highlight and a bottom lip; greyscale so the
               game tints it (teal for actions, gold for rewards, slate for the rest), 9-sliced
   close.png   a round brass-rimmed close button with a rope-dark X
-  card.png    an inner card: a darker canvas tile with a thin brass edge, 9-sliced (item tiles, list rows)
+  card.png    an inner card: a lighter canvas tile with a thin brass edge, 9-sliced (panels, list rows)
+  slot.png    a tile of pale sand in a dark wooden rim, 9-sliced: every item picture sits on one
+  plank.png   the wooden sign each screen's title is painted on, 9-sliced
 
 Everything is drawn from seeded noise, so a rerun gives the same pictures.
 """
@@ -61,7 +63,7 @@ def weave(h, w, pitch=4.0, seed=3):
 
 
 def canvas_tile(n=256):
-    base = np.array([0.105, 0.135, 0.14])          # tarred canvas, a sea-green black
+    base = np.array([0.085, 0.215, 0.245])         # sailcloth dyed lagoon blue (a sea-green black read as an empty screen)
     stain = noise(n, n, 3, 4, 11)                   # tea-dark weathering
     salt = noise(n, n, 6, 3, 12)
     w = weave(n, n, 4.0, 13)
@@ -139,7 +141,7 @@ def rounded_mask(h, w, r):
 def button(h=96, w=96, r=18):
     """Greyscale so the game can tint it: a light face with canvas grain, a top highlight, a darker bottom lip."""
     m, y, x = rounded_mask(h, w, r)
-    face = 0.86 + 0.08 * weave(h, w, 3.0, 41) - 0.06 * noise(h, w, 4, 3, 42)
+    face = 0.95 + 0.07 * weave(h, w, 3.0, 41) - 0.06 * noise(h, w, 4, 3, 42)
     t = y / h
     light = np.where(t < 0.12, 1.12, 1.0) * (1.04 - 0.16 * t)
     lip = t > 0.84
@@ -184,12 +186,47 @@ def close_button(n=128):
 
 def card(n=96, r=12):
     m, y, x = rounded_mask(n, n, r)
-    base = np.array([0.16, 0.2, 0.2])
-    col = base[None, None, :] * (0.85 + 0.25 * weave(n, n, 3.0, 61)[..., None])
+    base = np.array([0.135, 0.32, 0.35])
+    col = base[None, None, :] * (0.96 + 0.06 * noise(n, n, 6, 2, 61)[..., None])   # 9-sliced: a weave here stretches into a grid
     m_in, _, _ = rounded_mask(n - 4, n - 4, r - 2)
     rim = m - np.pad(m_in, 2)
     brass = np.array([0.7, 0.55, 0.28])
     col = np.where((rim > 0.4)[..., None], brass[None, None, :], col)
+    return np.concatenate([col, m[..., None]], axis=2)
+
+
+def slot(n=96, r=14):
+    m, y, x = rounded_mask(n, n, r)
+    grains = noise(n, n, 30, 2, 71)
+    sand = np.array([0.80, 0.70, 0.53])
+    col = sand[None, None, :] * (0.9 + 0.16 * grains[..., None]) * (1.06 - 0.16 * (y / n))[..., None]
+    # Set into the rim: shade falls from the top and left edges.
+    edge = np.minimum(np.minimum(x, n - x), np.minimum(y, n - y))
+    col *= (1 - 0.34 * np.clip(1 - (np.minimum(x, y) - 5) / 9, 0, 1))[..., None]
+    m_in, _, _ = rounded_mask(n - 10, n - 10, r - 4)
+    rim = m - np.pad(m_in, 5)
+    wd = np.array([0.33, 0.235, 0.15])[None, None, :] * (0.85 + 0.3 * noise(n, n, 10, 2, 72)[..., None])
+    wd = np.where((edge < 1.8)[..., None], wd * 0.5, wd)
+    col = col * (1 - rim[..., None]) + wd * rim[..., None]
+    return np.concatenate([col, m[..., None]], axis=2)
+
+
+def plank(h=96, w=256, r=10):
+    m, y, x = rounded_mask(h, w, r)
+    col = wood(h, w, 81, True) * np.array([1.12, 0.93, 0.74])[None, None, :]
+    t = y / h
+    col *= (np.where(t < 0.07, 1.35, 1.0) * np.where(t > 0.88, 0.6, 1.0) * (1.06 - 0.2 * t))[..., None]
+    seam = np.abs(t - 0.5) < 0.012
+    col[seam] *= 0.6
+    m_in, _, _ = rounded_mask(h - 5, w - 5, r - 2)
+    rim = m - np.pad(m_in, ((2, 3), (2, 3)))
+    col = np.where((rim > 0.5)[..., None], col * 0.35, col)
+    for cx in (22, w - 22):
+        for cy in (h * 0.26, h * 0.72):
+            d = np.sqrt((x - cx) ** 2 + (y - cy) ** 2)
+            nail = d < 5
+            col[nail] = np.array([0.72, 0.56, 0.3]) * (1.15 - 0.09 * d[nail])[:, None]
+            col[(d >= 5) & (d < 6.5)] *= 0.45
     return np.concatenate([col, m[..., None]], axis=2)
 
 
@@ -199,3 +236,5 @@ if __name__ == "__main__":
     save("button.png", button())
     save("close.png", close_button())
     save("card.png", card())
+    save("slot.png", slot())
+    save("plank.png", plank())

@@ -26,9 +26,9 @@ namespace LastTide.Game
             UIKit.Sheet(_radio);
             _radio.Fill();
             _radio.GetComponent<Image>().raycastTarget = true;
-            var left = UIKit.Img("Left", _radio, null, new Color(0.24f, 0.26f, 0.24f, 1)).rectTransform;
+            var left = UIKit.Card("Left", _radio, Color.white).rectTransform;
             left.Place(new Vector2(0.5f, 0.5f), new Vector2(1, 0.5f), new Vector2(-30, 0), new Vector2(720, 900));
-            var right = UIKit.Img("Right", _radio, null, new Color(0.21f, 0.24f, 0.23f, 1)).rectTransform;
+            var right = UIKit.Card("Right", _radio, Color.white).rectTransform;
             right.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(-30, 0), new Vector2(700, 900));
 
             // The set: title and dial.

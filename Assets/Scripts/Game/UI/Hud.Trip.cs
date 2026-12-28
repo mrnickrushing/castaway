@@ -63,7 +63,7 @@ namespace LastTide.Game
                 float total = show * size + (show - 1) * gap;
                 for (int i = 0; i < show; i++)
                 {
-                    var tile = UIKit.Img("Item", box, null, new Color(0.12f, 0.15f, 0.15f, 1)).rectTransform;
+                    var tile = UIKit.Slot("Item", box).rectTransform;
                     tile.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-total / 2 + size / 2 + i * (size + gap), y), new Vector2(size, size));
                     UIKit.ItemIcon(tile, items[i].id, size * 0.8f);
                     var n = UIKit.Outlined(UIKit.Label("N", tile, items[i].n.ToString(), 28, Color.white, TextAnchor.LowerRight), 1.5f);

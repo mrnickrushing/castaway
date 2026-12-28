@@ -458,6 +458,21 @@ namespace LastTide.Game
             return img;
         }
 
+        /// <summary>A sand tile in a wooden rim: what every item picture lies on. Tint it for picked, in hand, locked.</summary>
+        public static Image Slot(string name, Transform parent) { return Slot(name, parent, Color.white); }
+        public static Image Slot(string name, Transform parent, Color tint) { return Img(name, parent, Kit("slot") ?? Round, tint); }
+        public static readonly Color Picked = new Color(1f, 0.8f, 0.36f), InHand = new Color(0.68f, 1f, 0.6f), Faded = new Color(0.5f, 0.56f, 0.56f);
+
+        /// <summary>The wooden sign with a screen's name, at its top left.</summary>
+        public static Image Title(RectTransform panel, string text, float x = 60, float width = 560)
+        {
+            var sign = Img("Title", panel, Kit("plank") ?? Round, Color.white);
+            sign.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -14), new Vector2(width, 92));
+            var t = Outlined(Label("T", sign.transform, text, 46, new Color(1f, 0.93f, 0.78f), TextAnchor.MiddleCenter), 2f);
+            t.rectTransform.Fill(); t.rectTransform.offsetMin = new Vector2(44, 6); t.rectTransform.offsetMax = new Vector2(-44, 0);
+            return sign;
+        }
+
         public static Button Button(string name, Transform parent, string text, Color color, System.Action onClick, int size = 34)
         {
             // Every panel's close is the same round brass X (it was an "X" here, an "X" and a sideways CLOSE there).

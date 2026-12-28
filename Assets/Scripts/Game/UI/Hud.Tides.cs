@@ -23,9 +23,7 @@ namespace LastTide.Game
             UIKit.Sheet(_journal);
             _journal.Fill();
             _journal.GetComponent<Image>().raycastTarget = true;
-            var tab = UIKit.Img("Tab", _journal, null, new Color(0.15f, 0.5f, 0.5f)).rectTransform;
-            tab.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(90, -20), new Vector2(460, 80));
-            UIKit.Label("T", tab, "CASTAWAY'S JOURNAL", 40, Color.white, TextAnchor.MiddleCenter, false).rectTransform.Fill();
+            UIKit.Title(_journal, "JOURNAL", 90);
             _journalBody = UIKit.Rect("Body", _journal);
             _journalBody.anchorMin = Vector2.zero; _journalBody.anchorMax = Vector2.one; _journalBody.offsetMin = new Vector2(90, 30); _journalBody.offsetMax = new Vector2(-240, -120);
             var x = UIKit.Button("Close", _journal, "X", new Color(0, 0, 0, 0), () => { _journalOpen = false; _dirty = true; }, 80);
@@ -68,7 +66,7 @@ namespace LastTide.Game
             foreach (bool feats in new[] { false, true })
             {
                 bool on = feats == _journalFeats; int wait = feats ? featsWait : pagesWait;
-                var b = UIKit.Button(feats ? "Feats" : "Pages", _journalBody, (feats ? "FEATS" : "ISLANDS") + (wait > 0 ? "  (" + wait + ")" : ""), on ? new Color(0.15f, 0.5f, 0.5f) : new Color(0.25f, 0.27f, 0.24f), () => { _journalFeats = feats; RefreshJournal(); }, 32);
+                var b = UIKit.Button(feats ? "Feats" : "Pages", _journalBody, (feats ? "FEATS" : "ISLANDS") + (wait > 0 ? "  (" + wait + ")" : ""), on ? new Color(0.8f, 0.62f, 0.12f) : new Color(0.2f, 0.4f, 0.42f), () => { _journalFeats = feats; RefreshJournal(); }, 32);
                 ((RectTransform)b.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(feats ? 1460 : 1210, -4), new Vector2(240, 72));
             }
 
@@ -79,7 +77,7 @@ namespace LastTide.Game
                 foreach (var id in Session.Pages)
                 {
                     var lines = s.Page(id); bool done = lines.All(l => l.Done), claimed = s.PageClaimed(id);
-                    var card = UIKit.Img("Page", _journalBody, null, new Color(0.3f, 0.32f, 0.28f)).rectTransform;
+                    var card = UIKit.Card("Page", _journalBody, Color.white).rectTransform;
                     card.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2((k % 4) * 430, top - (k / 4) * 350), new Vector2(410, 330));
                     bool known = id == Session.CompanyPage || s.Flag("visited_" + id);
                     string name = id == Session.CompanyPage ? "COMPANY" : known ? World.Location(id).Name.ToUpper() : "UNCHARTED";
@@ -111,7 +109,7 @@ namespace LastTide.Game
                 for (int k = 0; k < Tides.Feats.Count; k++)
                 {
                     var f = Tides.Feats[k]; bool earned = f.Earned(s), claimed = s.FeatClaimed(f);
-                    var row = UIKit.Img("Feat", _journalBody, null, new Color(0.3f, 0.32f, 0.28f)).rectTransform;
+                    var row = UIKit.Card("Feat", _journalBody, Color.white).rectTransform;
                     row.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2((k / 7) * 860, top - (k % 7) * 98), new Vector2(840, 88));
                     var name = UIKit.Label("Name", row, f.Name, 30, earned ? Color.white : dim, TextAnchor.MiddleLeft, false);
                     name.rectTransform.Fill(); name.rectTransform.offsetMin = new Vector2(24, 0); name.rectTransform.offsetMax = new Vector2(-300, 0);
