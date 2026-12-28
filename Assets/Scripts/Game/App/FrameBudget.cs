@@ -37,7 +37,25 @@ namespace LastTide.Game
             }
         }
 
-        bool _aoOff;
+        bool _aoOff, _msaaOff;
+
+        /// <summary>What the phone will really give: iOS holds every app at 30 in Low Power Mode, which isn't slowness.</summary>
+        static int TargetRate
+        {
+            get
+            {
+#if UNITY_IOS && !UNITY_EDITOR
+                if (UnityEngine.iOS.Device.lowPowerModeEnabled) return Mathf.Min(30, Application.targetFrameRate);
+#endif
+                return Application.targetFrameRate;
+            }
+        }
+
+        static void Msaa1()
+        {
+            var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (urp != null) urp.msaaSampleCount = 1;
+        }
 
         float _ceiling = 1f, _sum, _slowFor, _quickFor;
         int _frames;
@@ -58,7 +76,8 @@ namespace LastTide.Game
             // Shadows reach 32 m on a device (50 in the Editor): the camera sees about 40 m at the usual zoom, and the
             // far cascades were drawn for nothing.
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-            if (urp != null) urp.shadowDistance = 32f;
+            // One cascade is sharp enough over 32 m, and every tree was drawn into two.
+            if (urp != null) { urp.shadowDistance = 32f; urp.shadowCascadeCount = 1; }
         }
 
         void Update()
@@ -66,13 +85,15 @@ namespace LastTide.Game
             // Half-second windows of unscaled frame time against the frame the target rate allows.
             _sum += Time.unscaledDeltaTime; _frames++;
             if (_sum < 0.5f) return;
-            float avg = _sum / _frames, budget = 1f / Mathf.Max(1, Application.targetFrameRate);
+            float avg = _sum / _frames, budget = 1f / Mathf.Max(1, TargetRate);
             _sum = 0; _frames = 0;
             if (avg > budget * 1.12f) { _slowFor += 0.5f; _quickFor = 0; }
             else if (avg < budget * 1.03f) { _quickFor += 0.5f; _slowFor = 0; }
             else { _slowFor = 0; _quickFor = 0; }
             // Two slow seconds lower it; twenty steady ones raise it (so it doesn't hunt up and down).
-            if (_slowFor >= 2f && Scale > Floor + 0.001f) { SetScale(Scale - Step); _slowFor = 0; }
+            // First the second anti-aliasing (SMAA stays), which costs memory traffic and hardly shows; then resolution.
+            if (_slowFor >= 2f && !_msaaOff) { _msaaOff = true; Msaa1(); _slowFor = 0; }
+            else if (_slowFor >= 2f && Scale > Floor + 0.001f) { SetScale(Scale - Step); _slowFor = 0; }
             else if (_slowFor >= 4f && !_aoOff) { _aoOff = true; Ambient(false); _slowFor = 0; }   // at the floor and still slow
             else if (_quickFor >= 20f && Scale < _ceiling - 0.001f) { SetScale(Scale + Step); _quickFor = 0; }
         }

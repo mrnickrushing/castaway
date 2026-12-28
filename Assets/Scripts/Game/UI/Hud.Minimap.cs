@@ -28,17 +28,22 @@ namespace LastTide.Game
                 l.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(MiniR * 2, 2));
                 l.rectTransform.localRotation = Quaternion.Euler(0, 0, a + 45);
             }
+            _mini.gameObject.AddComponent<Canvas>();   // its own canvas: moving dots don't make the whole HUD be laid out again
             _miniDots = UIKit.Rect("Dots", _mini); _miniDots.Fill();
             _miniMe = UIKit.Img("Me", _mini, UIKit.Symbol("arrow"), Color.white).rectTransform;
             _miniMe.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(34, 34));
         }
 
+        float _miniIn;
+
         void UpdateMinimap()
         {
             var p = Player.Instance;
-            if (p == null || _mini == null) return;
-            var me = p.transform.position;
+            if (p == null || _mini == null || !_mini.gameObject.activeInHierarchy) return;
             _miniMe.localRotation = Quaternion.Euler(0, 0, -p.transform.eulerAngles.y);
+            if ((_miniIn -= Time.unscaledDeltaTime) > 0) return;   // ten times a second is plenty for dots
+            _miniIn = 0.1f;
+            var me = p.transform.position;
             int n = 0;
             Image Dot(Vector2 at, Color c, float size, Sprite sprite = null)
             {

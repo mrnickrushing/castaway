@@ -890,7 +890,7 @@ namespace LastTide.Game
             foreach (var sp in Spot.All)
             {
                 var n = sp as NodeSpot;
-                if (n == null || !n.Active || n.Blocked || !n.Reachable) continue;
+                if (n == null || !n.Active) continue;
                 var def = Content.Nodes[n.NodeKind];
                 bool useful = false;
                 foreach (var y in def.Yield) foreach (var c in need) if (y.id == c.id) useful = true;
@@ -899,13 +899,24 @@ namespace LastTide.Game
                     foreach (var c in need) if (c.id == "rum") useful = true;
                 if (!useful) continue;
                 float d = Vector3.Distance(n.Pos, from);
-                if (d < bd) { bd = d; best = n; }
+                if (d < bd && !n.Blocked && n.Reachable) { bd = d; best = n; }
             }
             return best != null ? best.Pos : (Vector3?)null;
         }
 
         /// <summary>The nearest working spot for the current guide step (a boar for the hunt).</summary>
         static Vector3? Target(Vector3 from)
+        {
+            // Asked every frame by the arrow and the minimap; looked up four times a second, or at once when the step changes.
+            int step = G.Session.State.quest;
+            if (step == _step && Time.unscaledTime < _until && Time.unscaledTime >= _until - 0.25f && (from - _from).sqrMagnitude < 4f) return _found;
+            _step = step; _from = from; _until = Time.unscaledTime + 0.25f;
+            return _found = FindTarget(from);
+        }
+
+        static int _step = -1; static float _until; static Vector3 _from; static Vector3? _found;
+
+        static Vector3? FindTarget(Vector3 from)
         {
             var q = G.Session.CurrentQuest;
             if (q.PointNode == "boar" || q.PointNode == "skeleton" || q.PointNode == "redjack")

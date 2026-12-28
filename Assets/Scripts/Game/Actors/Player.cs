@@ -134,7 +134,7 @@ namespace LastTide.Game
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(want), dt * 14);
             }
             else Velocity = Vector3.zero;
-            pos.y = Island.Ground(pos).y;
+            pos.y = CampGrid.StandAt(pos);
             transform.position = pos;
             s.State.px = pos.x; s.State.pz = pos.z; s.State.facing = transform.eulerAngles.y;
             // Animate by how fast the castaway really moves: pushing into a wall or a cliff shouldn't run on the spot.
@@ -211,7 +211,7 @@ namespace LastTide.Game
         /// <summary>Steps along the ground, sliding along water's edge, cliffs and obstacles.</summary>
         static float Flat(Vector3 v) { v.y = 0; return v.magnitude; }
 
-        static Vector3 Move(Vector3 pos, Vector3 step)
+        internal static Vector3 Move(Vector3 pos, Vector3 step, float body = BodyRadius)
         {
             var next = pos + step;
             if (!Island.CanStep(next.x, next.z))
@@ -222,7 +222,7 @@ namespace LastTide.Game
                 else if (Island.CanStep(nz.x, nz.z)) next = nz;
                 else next = pos;
             }
-            next = Obstacles.Resolve(next, BodyRadius);
+            next = Obstacles.Resolve(next, body);
             if (!Island.CanStep(next.x, next.z)) next = pos;
             return next;
         }

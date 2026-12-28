@@ -442,7 +442,20 @@ namespace LastTide.Game
             var shelter = G.Session.AtHome && G.Session.IsBuilt("shelter");
             var p = shelter ? WorldBuilder.SitePosition("shelter") + new Vector3(0, 0, -2.6f) : Island.Start;
             var bed = G.Session.AtHome ? G.Session.Bed : null;
-            if (bed != null) { Quaternion r; CampGrid.Pose(bed, out p, out r); p += r * new Vector3(1.15f, 0, 0); }   // clear of the bed, on this side of a wall
+            if (bed != null)
+            {
+                // Beside the bed, the nearest place with room to stand: between it and a wall he was wedged in for good.
+                Quaternion r; Vector3 at; CampGrid.Pose(bed, out at, out r);
+                p = at + r * new Vector3(1.15f, 0, 0);
+                bool found = false;
+                foreach (float far in new[] { 1.15f, 2.4f, 3.2f, 4.5f })
+                    for (int q = 0; q < 4 && !found; q++)
+                    {
+                        var side = at + Quaternion.Euler(0, q * 90, 0) * r * new Vector3(far, 0, 0);
+                        var free = Obstacles.Resolve(side, 0.4f); free.y = side.y;
+                        if (Island.CanStep(side.x, side.z) && (free - side).sqrMagnitude < 0.0004f) { p = side; found = true; }
+                    }
+            }
             Player.Instance.Place(p, 0);
             G.Session.State.px = p.x; G.Session.State.pz = p.z; G.Session.State.placed = true;
             Save();

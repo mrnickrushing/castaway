@@ -264,7 +264,8 @@ namespace LastTide.Game
             pos.y = Island.Ground(pos).y;
             transform.position = pos;
             _gait += dt * (2 + _move * 3.2f);
-            Pose(_move, _attack, 0);
+            // Far beyond the screen nobody sees a hundred snake bones turn.
+            if (Player.Instance == null || (Player.Instance.transform.position - pos).sqrMagnitude < 45f * 45f) Pose(_move, _attack, 0);
             // Gathering itself: crouches a little, as if to spring. Hit: a quick squash that springs back.
             float w = _windup >= 0 ? Mathf.SmoothStep(0, 1, Mathf.Min(1, _windup * 1.6f)) : 0;
             _punch = Mathf.MoveTowards(_punch, 0, dt * 7f);
@@ -295,9 +296,11 @@ namespace LastTide.Game
         static Vector3 Step(Vector3 pos, Vector3 step)
         {
             var next = pos + step;
-            if (!Island.CanStep(next.x, next.z) || Island.Height(next.x, next.z) < 0.4f) return pos;
+            // Dry ground, or no lower than where it stands: some dens lie at 0.2 m, and those animals ran on the spot.
+            float low = Mathf.Min(0.4f, Island.Height(pos.x, pos.z) - 0.01f);
+            if (!Island.CanStep(next.x, next.z) || Island.Height(next.x, next.z) < low) return pos;
             next = Obstacles.Resolve(next, 0.6f);
-            return Island.CanStep(next.x, next.z) && Island.Height(next.x, next.z) >= 0.4f ? next : pos;   // never pushed into the sea
+            return Island.CanStep(next.x, next.z) && Island.Height(next.x, next.z) >= low ? next : pos;   // never pushed into the sea
         }
     }
 

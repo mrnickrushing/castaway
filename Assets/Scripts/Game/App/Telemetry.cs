@@ -297,7 +297,7 @@ namespace LastTide.Game
             if (s.State.level != _level) { if (_level >= 0) Send("Progress.levelUp"); _level = s.State.level; }
             if (s.State.location != _location) { if (_location != null) Send("Travel.arrived", ("Travel.from", _location)); _location = s.State.location; }
 
-            _frameSum += Time.unscaledDeltaTime; _frames++;
+            if (Time.unscaledDeltaTime < 1f) { _frameSum += Time.unscaledDeltaTime; _frames++; }   // a loading hitch or a break isn't the frame rate
             if ((_sampleIn -= Time.unscaledDeltaTime) <= 0)
             {
                 float fps = _frames / Mathf.Max(0.001f, _frameSum);
@@ -418,6 +418,7 @@ namespace LastTide.Game
                 _sessionId = Guid.NewGuid().ToString();   // back after a while: a new sitting
                 _sittingStart = Time.realtimeSinceStartup;
                 _faultsSeen.Clear();
+                _frameSum = 0; _frames = 0; _sampleIn = SampleEvery;   // the time away was counted as one long frame
                 Send("Session.started", ("Session.firstLaunch", "false"));
             }
         }

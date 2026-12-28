@@ -55,6 +55,15 @@ namespace LastTide.Game
             if (d.Kind == PieceKind.Floor || HasFloor(i, j, d.Kind)) pos.y = FloorTop(i, j);
         }
 
+        /// <summary>The height of someone's feet here: the ground, or the planks of a floor.</summary>
+        public static float StandAt(Vector3 p)
+        {
+            float y = Island.Ground(p).y;
+            if (!G.Session.AtHome || G.Session.State.pieces.Count == 0) return y;
+            int i = Mathf.RoundToInt((p.x - Island.Camp.x) / Content.CellSize), j = Mathf.RoundToInt((p.z - Island.Camp.z) / Content.CellSize);
+            return HasFloor(i, j, PieceKind.Object) ? Mathf.Max(y, FloorTop(i, j)) : y;
+        }
+
         /// <summary>Things standing on a floor sit on its planks.</summary>
         static bool HasFloor(int i, int j, PieceKind kind)
         {
@@ -511,11 +520,13 @@ namespace LastTide.Game
         public void Sync()
         {
             var live = G.Session.State.pieces;
+            bool floorLaid = false;
             foreach (var p in live)
                 if (!_views.ContainsKey(p))
                 {
                     var v = PieceView.Create(transform, p);
                     _views[p] = v;
+                    floorLaid |= Content.Pieces[p.id].Kind == PieceKind.Floor;
                     // No grass growing up through floors and boxes.
                     if (GrassField.Instance != null && Content.Pieces[p.id].Kind != PieceKind.Edge)
                         GrassField.Instance.ClearAround(v.transform.position, Content.CellSize * 0.75f);
@@ -538,11 +549,11 @@ namespace LastTide.Game
                 v.enabled = false;
                 Crumble.Play(v.gameObject);
             }
-            // What stood on a floor that is gone comes down to the ground.
-            if (gone.Count > 0)
+            // A floor laid or taken up: what stands there goes up onto it, or comes down to the ground.
+            if (gone.Exists(p => Content.Pieces[p.id].Kind == PieceKind.Floor) || floorLaid)
                 foreach (var kv in _views)
                 {
-                    if (kv.Value == null || Content.Pieces[kv.Key.id].Kind != PieceKind.Object) continue;
+                    if (kv.Value == null || Content.Pieces[kv.Key.id].Kind == PieceKind.Floor) continue;
                     Vector3 at; Quaternion turn; CampGrid.Pose(kv.Key, out at, out turn);
                     kv.Value.transform.position = at;
                 }

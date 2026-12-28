@@ -304,7 +304,7 @@ namespace LastTide.Game
         float _check;
         void Update()
         {
-            if ((_check -= Time.deltaTime) <= 0) { _check = 1f; Refresh(); }
+            if ((_check -= Time.deltaTime) <= 0) { _check = _first ? 0.3f + Random.value : 1f; Refresh(); }   // spread out: all 278 on one frame was a hitch
             if (_shake > 0)
             {
                 _shake -= Time.deltaTime;
