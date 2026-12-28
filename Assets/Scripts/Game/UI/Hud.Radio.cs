@@ -242,7 +242,7 @@ namespace LastTide.Game
             if (_say == null)
             {
                 var bg = UIKit.Img("Say", _root, UIKit.Round, UIKit.Ink);
-                bg.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(1300, 150));
+                bg.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 190), new Vector2(1300, 150));   // above the row of buttons
                 _say = UIKit.Label("Text", bg.transform, "", 34, Color.white, TextAnchor.MiddleCenter, false);
                 _say.supportRichText = true;
                 _say.rectTransform.Fill(24);

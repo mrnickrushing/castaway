@@ -328,20 +328,23 @@ namespace LastTide.Game
             _arriving = true;
             var ls = LoadingScreen.Show("Making landfall...", 1.8f);
             yield return null;
-            var to = G.Session.Arrive();
+            // Guarded like the start-up: an error in one step mustn't leave the player on the loading screen for good.
+            LocationDef to = null;
+            Guard("arrive", () => to = G.Session.Arrive());
+            if (to == null && G.Session.State.travel == null) to = G.Session.Here;
             if (to == null) { _arriving = false; yield return ls.Finish(); yield break; }
             // Closed between here and the landing, the game opens on the new island's beach, not at the old one's coordinates.
             G.Session.State.placed = false;
             ls.SetProgress(0.3f, "Making landfall at " + to.Name + "...");
             yield return null;
-            BuildWorld();
-            ShowMap(false);
+            Guard("world", BuildWorld);
+            Guard("map", () => ShowMap(false));
             var p = to.Home ? Island.Start + new Vector3(-9, 0, 0) : Island.Start;
             Player.Instance.Place(p, 0);
             G.Session.State.px = p.x; G.Session.State.pz = p.z; G.Session.State.placed = true;
             if (Pet.Instance != null) Pet.Instance.Place(p + new Vector3(1.5f, 0, -1.5f));
             if (to.Home) Hud.Instance.Toast(to.Name);
-            else CameraRig.Instance.Landfall();   // its name stands over the arrival shot
+            else Guard("landfall", CameraRig.Instance.Landfall);   // its name stands over the arrival shot
             Save();
             // Destroying the old island leaves the meshes and materials it made at runtime (rings, stumps, terrain)
             // alive: once it is gone at the end of this frame, unload them behind the loading screen (~80 MB a lap

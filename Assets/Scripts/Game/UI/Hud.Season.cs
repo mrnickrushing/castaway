@@ -328,7 +328,7 @@ namespace LastTide.Game
                 pic.rectTransform.anchorMin = Vector2.zero; pic.rectTransform.anchorMax = new Vector2(0, 1); pic.rectTransform.pivot = new Vector2(0, 0.5f);
                 pic.rectTransform.sizeDelta = new Vector2(Mathf.Min(420, (e - a) * 1600f / 7), 0); pic.rectTransform.anchoredPosition = Vector2.zero; pic.raycastTarget = false;
                 var top = UIKit.Img("Top", rt, null, new Color(0.3f, 0.85f, 0.8f)).rectTransform; top.anchorMin = new Vector2(0, 1); top.anchorMax = Vector2.one; top.pivot = new Vector2(0.5f, 1); top.sizeDelta = new Vector2(0, 5); top.anchoredPosition = Vector2.zero;
-                var t = UIKit.Outlined(UIKit.Label("T", rt, r.Def.Name.ToUpper() + "\n" + Md(r.Start) + " - " + Md(r.End - 1), Mathf.RoundToInt(Mathf.Min(30, rowH * 0.3f)), Color.white, TextAnchor.MiddleLeft, false), 1.4f);
+                var t = UIKit.Outlined(UIKit.Label("T", rt, r.Def.Name.ToUpper() + (e - a > 1 ? "\n" + Md(r.Start) + " - " + Md(r.End - 1) : ""), Mathf.RoundToInt(Mathf.Min(30, rowH * 0.3f)), Color.white, TextAnchor.MiddleLeft, false), 1.4f);
                 t.rectTransform.Fill(); t.rectTransform.offsetMin = new Vector2(Mathf.Min(140, (e - a) * 40), 0);
                 var arrow = UIKit.Label(">", rt, ">", 40, Color.white, TextAnchor.MiddleRight, false); arrow.rectTransform.Fill(); arrow.rectTransform.offsetMax = new Vector2(-16, 0);
                 if (s.EventWaiting(r) > 0) { var n = Badge(rt); n.text = "!"; }
