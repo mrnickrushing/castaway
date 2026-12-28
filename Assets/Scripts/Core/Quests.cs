@@ -100,8 +100,8 @@ namespace LastTide.Core
             return new Quest
             {
                 Id = id, Text = text, Need = need, PointNode = node, Item = item,
-                Have = s => s.Count(item) + s.Delivered(forBuild, item),
-                Done = s => s.Built(forBuild) || s.Count(item) + s.Delivered(forBuild, item) >= need,
+                Have = s => s.CountAll(item) + s.Delivered(forBuild, item),
+                Done = s => s.Built(forBuild) || s.CountAll(item) + s.Delivered(forBuild, item) >= need,
             };
         }
     }

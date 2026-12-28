@@ -345,3 +345,16 @@ several minutes to free up. Only send TestFlight builds when asked.
 - `UpdateStory` waits for the radio and for cards; toasts and speech wait for scenes. The hand button stops as soon as its ring is the one stood in: obstacles keep
   the castaway away from most centres. Doorways leave 1.6 m free.
 - The water needs the depth texture copied after the opaques (`LastTideRenderer`, `m_CopyDepthMode: 0`), or the sea turns solid when a slow phone drops its AO.
+
+## The flow of a new game (`FlowTests` hold it)
+
+- **The first minute**: movie, one line, a 3 s arrival shot with the stick already on screen, then the hatchet. Two stone piles stand between the beach and the camp. No tutorial line stops
+  the game; lines that only explain go by themselves. A finished station doesn't pop its panel open (`Hud.JustBuilt`). The hand button walks to what the guide asks for within 32 m, so tapping
+  only that button plays the opening: keep it so.
+- **`GameState.pace`** 2 = a game begun since this change: extras (season, trading post, journal, shop) wait for Old Tomas (`Settled`), the first morning is six minutes longer. Older saves keep 0.
+- **`Session.Aside`** (`Session.Errands.cs`) is what the guide card says and the arrow shows between the story's steps: the bottle, a call to tune in to, and while the story waits for a level the
+  next island plan, improvement or workshop. A new level gate must go into `LevelGate`.
+- Experience pays exploring (first landing 40, plan 50, improvement 80) above woodcutting (2). At camp everything pays from the storage too (`CountAll`, `Pay`), and a harvest that doesn't fit goes into it.
+- **`WhileAway`**: four real hours away regrow the home island and fill the rain catcher. It never takes anything.
+- A blow after a dodge lands half as hard again (`Player.Dodged`).
+- When a cost goes down, a save may already have paid the old one: `CanDeliver`/`Deliver` finish such a blueprint.

@@ -114,6 +114,19 @@ namespace LastTide.Tests
         }
 
         [Test]
+        public void ABlueprintPaidForUnderAnOlderPriceGetsBuilt()
+        {
+            var g = Fresh();
+            var b = new BuildState { id = "radio" };
+            b.delivered.AddRange(new[] { Content.I("scrap", 7), Content.I("rope", 2), Content.I("cloth", 2) });
+            g.State.builds.Add(b);
+            Assert.IsTrue(g.CanDeliver("radio"));
+            g.Deliver("radio", 1);
+            Assert.IsTrue(g.Built("radio"));
+            Assert.IsFalse(g.CanDeliver("radio"));
+        }
+
+        [Test]
         public void TheCampChangesOvernight()
         {
             var g = Fresh();

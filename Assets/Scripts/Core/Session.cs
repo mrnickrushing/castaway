@@ -371,7 +371,9 @@ namespace LastTide.Core
         public bool CanDeliver(string id)
         {
             if (IsBuilt(id)) return false;
-            foreach (var r in Remaining(id)) if (CountAll(r.id) > 0) return true;
+            var left = Remaining(id);
+            if (left.Count == 0) return true;   // paid for under an older, higher price: only the last touch is missing
+            foreach (var r in left) if (CountAll(r.id) > 0) return true;
             return false;
         }
 
@@ -394,7 +396,8 @@ namespace LastTide.Core
                     if (b.delivered[i].id == r.id) { b.delivered[i] = new ItemCount(r.id, b.delivered[i].n + k); found = true; }
                 if (!found) b.delivered.Add(new ItemCount(r.id, k));
             }
-            if (moved > 0 && Remaining(id).Count == 0)
+            bool done = Remaining(id).Count == 0;
+            if (done)
             {
                 b.done = true;
                 b.delivered.Clear();
@@ -403,7 +406,7 @@ namespace LastTide.Core
                 AddXp(20);
                 BuildFinished?.Invoke(id);
             }
-            if (moved > 0) { Changed?.Invoke(); CheckQuests(); }
+            if (moved > 0 || done) { Changed?.Invoke(); CheckQuests(); }
             return moved;
         }
 
