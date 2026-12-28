@@ -54,6 +54,7 @@ namespace LastTide.Game
             if (!_journalOpen) return;
             var s = G.Session;
             Clear(_journalBody);
+            _journalBody.offsetMin = new Vector2(Mathf.Max(90, EdgeLeft + 10), 30);
             FitWidth(_journalBody, 1700);
             var gold = new Color(0.8f, 0.62f, 0.12f); var dim = new Color(1, 1, 1, 0.55f);
 

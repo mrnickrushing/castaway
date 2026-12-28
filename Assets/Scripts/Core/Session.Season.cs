@@ -58,6 +58,8 @@ namespace LastTide.Core
             State.seasonPrem.Clear();
         }
 
+        /// <summary>Season points an event milestone pays on top of its reward.</summary>
+        const int MilestonePoints = 60;
         int _eventsSettled = int.MinValue;
 
         /// <summary>Events over for longer than the calendar shows: rewards reached but not taken are delivered rather than
@@ -76,7 +78,10 @@ namespace LastTide.Core
                 State.events.Remove(p);
                 if (def == null) continue;
                 for (int i = p.claimed; i < def.Targets.Length && p.n >= def.Targets[i]; i++, n++)
+                {
                     foreach (var r in def.Rewards[i]) Deliver(r);
+                    AddSeasonPoints(MilestonePoints);
+                }
             }
             if (n > 0) Toast?.Invoke(n + " event reward" + (n == 1 ? "" : "s") + " you hadn't taken " + (n == 1 ? "was" : "were") + " delivered");
         }
@@ -236,7 +241,7 @@ namespace LastTide.Core
                 if (!Fits(r.Def.Rewards[p.claimed])) { NoRoom(); break; }
                 foreach (var it in r.Def.Rewards[p.claimed]) { Give(it.id, it.n); got.Add(it); }
                 p.claimed++;
-                AddSeasonPoints(60);
+                AddSeasonPoints(MilestonePoints);
             }
             if (got.Count > 0) Changed?.Invoke();
             return got;

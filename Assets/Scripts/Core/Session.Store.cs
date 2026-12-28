@@ -38,6 +38,8 @@ namespace LastTide.Core
     {
         public string productId, transactionId;
         public double startedAt;
+        /// <summary>The season a pass was for, and the doubloons it paid (a pack's, or a second pass's).</summary>
+        public int season, coins;
     }
 
     public static class Catalog
@@ -128,7 +130,12 @@ namespace LastTide.Core
                 if (Owns(productId)) return false;
                 SetFlag("owned_" + productId);
             }
-            else State.paid.Add(new PaidItem { productId = productId, transactionId = transactionId, startedAt = marker != null ? marker.startedAt : paidAt });
+            else State.paid.Add(new PaidItem
+            {
+                productId = productId, transactionId = transactionId, startedAt = marker != null ? marker.startedAt : paidAt,
+                season = p.Perk == "season" && !SeasonPremium ? Math.Max(SeasonNumber, State.seasonNo) : 0,
+                coins = p.Perk == "season" && SeasonPremium ? SeasonPassCoins : p.Coins,
+            });
             Pay(p);
             Toast?.Invoke(p.Name + " is yours!");
             Changed?.Invoke();
@@ -182,10 +189,18 @@ namespace LastTide.Core
             RestoreNonConsumables(Catalog.Products.Where(p => old.flags.Contains("owned_" + p.Id)).Select(p => p.Id));
             if (newGame)
             {
-                State.coins += Math.Min(old.coins, missing.Sum(x => { var p = Catalog.Product(x.productId); return p == null ? 0 : p.Coins; }));
+                State.coins += Math.Min(old.coins, old.paid.Count == 0 && old.grantedTx.Count > 0 ? old.coins : missing.Sum(x => x.coins));   // bought before payments were noted: all of them
                 State.seasonPremium = Math.Max(State.seasonPremium, old.seasonPremium);
             }
-            else foreach (var x in missing) { var p = Catalog.Product(x.productId); if (p != null) Pay(p); }
+            else
+                foreach (var x in missing)
+                {
+                    var p = Catalog.Product(x.productId);
+                    if (p == null) continue;
+                    if (p.Perk != "season") Deliver(p);
+                    else if (x.season == 0 || (x.season == Math.Max(SeasonNumber, State.seasonNo) && SeasonPremium)) State.coins += Math.Max(x.coins, x.season == 0 ? 0 : SeasonPassCoins);
+                    else if (x.season == Math.Max(SeasonNumber, State.seasonNo)) GrantSeasonPremium();   // a pass for a season gone by has done its work
+                }
             State.paid.AddRange(missing);
             State.grantedTx.AddRange(old.grantedTx.Except(State.grantedTx).ToList());
             State.pendingPurchases.AddRange(old.pendingPurchases.Where(m => !State.pendingPurchases.Any(x => x.productId == m.productId && x.startedAt == m.startedAt)

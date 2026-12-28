@@ -136,9 +136,10 @@ namespace LastTide.Core
         {
             if (!Arrived) return null;
             var from = State.location;
+            double left = State.travel.leftAt;
             var to = World.Location(State.travel.to);
             State.travel = null;
-            Leave(from);
+            Leave(from, left);
             State.location = to.Id;
             if (to.Home) TripEnd();
             else
@@ -158,11 +159,12 @@ namespace LastTide.Core
             return to;
         }
 
-        void Leave(string id)
+        /// <summary>Its loot grows back from when the castaway set off, not from when they got round to stepping ashore elsewhere.</summary>
+        void Leave(string id, double at)
         {
             var v = State.visits.FirstOrDefault(x => x.id == id);
             if (v == null) State.visits.Add(v = new VisitState { id = id });
-            v.leftAt = RealNow();
+            v.leftAt = Math.Min(at, RealNow());
         }
 
         /// <summary>Harvest keys of a location's things start with this (home keys have none).</summary>

@@ -504,6 +504,7 @@ namespace LastTide.Game
         void Update()
         {
             var s = G.Session;
+            TrackFingers();
             UpdateBack();
             UpdateJoystick();
             SetMeter(_healthFill, _healthText, s.State.health);
@@ -553,7 +554,33 @@ namespace LastTide.Game
             }
         }
 
-        static bool FingerDown { get { return Input.touchCount > 0 || Input.GetMouseButton(0) || Input.GetMouseButtonUp(0); } }
+        // Fingers that came down on a button or a panel. The thumb resting on the stick, a palm on an iPad and a map being
+        // dragged are not among them: they must not hold the panels still.
+        readonly HashSet<int> _pressing = new HashSet<int>();
+        bool _pressed;
+        bool FingerDown { get { return _pressed; } }
+
+        void TrackFingers()
+        {
+            if (Input.touchCount == 0)
+            {
+                _pressing.Clear();
+                _pressed = Input.GetMouseButton(0) || Input.GetMouseButtonUp(0);
+                return;
+            }
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                var t = Input.GetTouch(i);
+                if (t.phase == TouchPhase.Began && OverUI(t.fingerId)) _pressing.Add(t.fingerId);
+            }
+            _pressed = _pressing.Count > 0;      // the frame a finger lifts still counts: its click was just handled
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                var t = Input.GetTouch(i);
+                if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) _pressing.Remove(t.fingerId);
+            }
+        }
+
         bool PanelOpen { get { return InvOpen || _bpOpen || _shopOpen || _offersOpen || _pathOpen || _journalOpen || _seasonOpen || _helpOpen || _radioOpen || _building || MapOpen; } }
 
         /// <summary>Where a full-screen panel's contents may start on the left: clear of the notch or the Dynamic Island.</summary>
@@ -755,9 +782,10 @@ namespace LastTide.Game
         public void Toast(string msg)
         {
             _toast.text = msg;
-            _toastT = 2.2f;
+            _toastT = Mathf.Clamp(msg.Length * 0.05f, 2.2f, 5f);   // long lines need longer to read
             float w = Mathf.Min(_toast.preferredWidth, 1000) + 70;
             _toastBack.rectTransform.sizeDelta = new Vector2(w, 84);
+            _toastBack.rectTransform.sizeDelta = new Vector2(w, Mathf.Max(84, FitHeight(_toast, w - 30, 0) + 20));
             _toastBack.transform.SetAsLastSibling();
         }
 
@@ -765,6 +793,7 @@ namespace LastTide.Game
 
         void PassOut()
         {
+            G.Session.State.placed = false;   // closed before waking up: the game opens on the beach, not where they fell
             _passOut = 3.2f;
             _passText.text = "You passed out...\n<size=34>" + (G.Session.LastFallLeftBag
                 ? "Your backpack lies where you fell. Your pockets came with you."

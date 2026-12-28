@@ -276,6 +276,9 @@ namespace LastTide.Game
         /// <summary>What the castaway closed while still standing at it: it doesn't pop open again until they walk away.</summary>
         object _dismissed;
 
+        /// <summary>The hand button beside something whose panel was closed: it may open again.</summary>
+        public bool Reopen() { if (_dismissed == null) return false; _dismissed = null; return true; }
+
         void CloseAll()
         {
             _dismissed = (object)_storage ?? (object)_lootKey ?? _station ?? _dismissed;   // closing the BAG mustn't reopen the campfire
@@ -646,7 +649,7 @@ namespace LastTide.Game
                 var f = UIKit.Img("Fill", bar.transform, null, new Color(0.2f, 0.65f, 0.65f));
                 f.rectTransform.anchorMin = Vector2.zero; f.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(t), 1);
                 f.rectTransform.offsetMin = f.rectTransform.offsetMax = Vector2.zero;
-                var tl = UIKit.Label("Time", area, Clock(job.doneAt - s.Now) + "  " + Content.NameOf(jr.Output), 26, new Color(1, 1, 1, 0.7f), TextAnchor.UpperCenter, false);
+                var tl = UIKit.Label("Time", area, job.doneAt <= s.Now ? Content.NameOf(jr.Output) + " ready: make room in your backpack" : Clock(job.doneAt - s.Now) + "  " + Content.NameOf(jr.Output), 26, new Color(1, 1, 1, 0.7f), TextAnchor.UpperCenter, false);
                 tl.rectTransform.Place(new Vector2(0, 1), new Vector2(0.5f, 1), new Vector2(410, -318), new Vector2(360, 40));
             }
             // Quantity, make, skip.
@@ -675,7 +678,8 @@ namespace LastTide.Game
                 var wl = UIKit.Label("Why", area, say, 26, UIKit.Red, TextAnchor.UpperCenter, false);
                 wl.rectTransform.Place(new Vector2(0, 1), new Vector2(0.5f, 1), new Vector2(410, -296), new Vector2(300, 110)); // as wide as the name above: the iPad panel is narrow
             }
-            if (job != null)
+            if (job != null && job.doneAt <= s.Now) { }   // waits for room: nothing to skip
+            else if (job != null)
             {
                 int cost = s.RushCost(station);
                 var skip = UIKit.Button("Skip", _invSide, "SKIP  " + cost, new Color(0.12f, 0.42f, 0.42f), () => { if (s.RushCraft(station)) Sfx.Play("coin"); }, 38);

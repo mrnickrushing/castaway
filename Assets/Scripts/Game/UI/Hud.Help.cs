@@ -51,12 +51,14 @@ namespace LastTide.Game
         public void OpenHelp(int tab = 0)
         {
             _helpOpen = true;
+            _helpShown = -1;
             _helpTab = tab;
             Sfx.Play("click");
             RefreshHelp();
         }
 
         readonly Image[] _helpTabs = new Image[3];
+        int _helpShown = -1;
 
         void RefreshHelp()
         {
@@ -67,11 +69,14 @@ namespace LastTide.Game
                 _helpTabs[i].color = i == _helpTab ? new Color(0.8f, 0.62f, 0.12f) : new Color(1, 1, 1, 0.1f);
             }
             if (!UIKit.Phone) _helpBody.sizeDelta = new Vector2(1600, _root.rect.height - 210);   // an iPad's canvas is a third taller
+            float at = _helpIn != null && _helpShown == _helpTab ? _helpIn.anchoredPosition.y : 0;   // a switch flipped keeps the page where it is
+            _helpShown = _helpTab;
             Clear(_helpBody);
             _helpIn = UIKit.Scroller(_helpBody); // pages that fit don't move; Settings with all its rows scrolls on an iPad too
             if (_helpTab == 0) HelpHowTo();
             else if (_helpTab == 1) HelpStory();
             else HelpSettings();
+            _helpIn.anchoredPosition = new Vector2(0, Mathf.Clamp(at, 0, Mathf.Max(0, _helpIn.sizeDelta.y - _helpBody.rect.height)));
         }
 
         void HelpHowTo()
@@ -123,13 +128,9 @@ namespace LastTide.Game
                 status.rectTransform.Fill(); status.rectTransform.offsetMax = new Vector2(-30, 0);
             }
             var replay = UIKit.Button("Replay", _helpIn, "REPLAY THE INTRO", new Color(0.25f, 0.45f, 0.45f), () => { _helpOpen = false; PlayScene(Story.SceneFor("hatchet")); }, 30);
-            if (UIKit.Phone)
-            {
-                // At the end of the scrolling page (the view masks anything below it).
-                ((RectTransform)replay.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -Story.Chapters.Count * step - 10), new Vector2(420, 80));
-                UIKit.ScrollHeight(_helpIn, Story.Chapters.Count * step + 110);
-            }
-            else ((RectTransform)replay.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, -40), new Vector2(420, 76));
+            // At the end of the scrolling page (the view masks anything below it).
+            ((RectTransform)replay.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -Story.Chapters.Count * step - 10), new Vector2(420, 80));
+            UIKit.ScrollHeight(_helpIn, Story.Chapters.Count * step + 110);
         }
 
         /// <summary>The game's web pages (GitHub Pages, branch gh-pages): privacy policy and support.</summary>
@@ -204,8 +205,8 @@ namespace LastTide.Game
                 // A new island that already holds what was paid for (it is saved, so the launch opens it instead of the old one).
                 var fresh = new Session(GameState.New());
                 fresh.CarryPurchases(s.State, true);
-                SaveSystem.Delete();
-                SaveSystem.Save(fresh.State);
+                // Written over the old one, never deleted first: a full disk must not cost the player both.
+                if (!SaveSystem.Save(fresh.State)) { Toast("Couldn't save a new island just now. Free some space on your phone and try again"); return; }
                 CloudSave.StartOver();
                 GameRoot.Instance.Restart();
             }));

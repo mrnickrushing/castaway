@@ -93,6 +93,25 @@ namespace LastTide.Tests
             Assert.IsTrue(fresh.Owns("lasttide.bigpack")); Assert.IsTrue(fresh.SeasonPremium);
         }
 
+        [Test]
+        public void AnOldPassPaysNothingAgain_AndCoinsBoughtBeforePaymentsWereNotedAreKept()
+        {
+            var old = TestGame.New();
+            old.GrantPurchase(Season.PremiumProduct, "p1");
+            double real = TestGame.Now;
+            TestGame.Now += Season.Days * 2 * 86400.0;
+            var cloud = new Session(GameState.New()) { RealNow = () => TestGame.Now };
+            int coins = cloud.State.coins;
+            cloud.CarryPurchases(old.State, false);
+            Assert.IsFalse(cloud.SeasonPremium); Assert.AreEqual(coins, cloud.State.coins);
+            TestGame.Now = real;
+
+            var legacy = GameState.New(); legacy.coins = 700; legacy.grantedTx.Add("before");
+            var fresh = new Session(GameState.New()) { RealNow = () => TestGame.Now };
+            fresh.CarryPurchases(legacy, true);
+            Assert.AreEqual(700, fresh.State.coins);
+        }
+
         // ---------------------------------------------------------------- the cloud copy
 
         [Test]
@@ -195,6 +214,37 @@ namespace LastTide.Tests
                 ids.Add(g.OffersNow.Last().Id);
             }
             Assert.AreEqual(1, ids.Count);
+        }
+
+        [Test]
+        public void SortingKeepsTheVerySpearInHand()
+        {
+            var g = TestGame.New();
+            g.State.backpack[0].id = "spear"; g.State.backpack[0].n = 1; g.State.backpack[0].wear = 40;   // a worn one in a pocket
+            int at = Content.PocketSlots + 4;
+            g.State.backpack[at].id = "spear"; g.State.backpack[at].n = 1; g.State.backpack[at].wear = 1;
+            g.State.backpack[Content.PocketSlots].id = "wood"; g.State.backpack[Content.PocketSlots].n = 3;
+            g.State.equipped = at;
+            g.Sort();
+            Assert.AreEqual(1, g.State.backpack[g.State.equipped].wear);
+        }
+
+        [Test]
+        public void LootGrowsBackFromTheMomentOfSailing()
+        {
+            var g = TestGame.New();
+            double real = TestGame.Now;
+            g.State.level = 20;
+            g.Travel(World.Location("grove"), true); TestGame.Now += 600; g.Arrive();
+            g.State.nodes.Add(new NodeState { key = "grove:palm#1", hitsUsed = 9, respawnAt = 1e9 });
+            g.State.energy = World.EnergyMax;
+            g.Travel(World.Location("home"), true);
+            TestGame.Now += World.Location("grove").Refresh + 60;      // the app was closed at sea
+            g.Arrive();
+            g.State.energy = World.EnergyMax;
+            g.Travel(World.Location("grove"), true); TestGame.Now += 30; g.Arrive();
+            Assert.IsFalse(g.State.nodes.Any(n => n.key == "grove:palm#1"));
+            TestGame.Now = real;
         }
 
         [Test]

@@ -62,7 +62,7 @@ namespace LastTide.Game
             var s = G.Session;
             // Remember where the reward track was scrolled to, so taking a reward doesn't jump it.
             var oldScroll = _seasonBody.GetComponentInChildren<ScrollRect>();
-            if (oldScroll != null) _trackScroll = oldScroll.horizontalNormalizedPosition;
+            if (oldScroll != null && _trackScroll >= 0) _trackScroll = oldScroll.horizontalNormalizedPosition;
             Clear(_seasonTabs);
             Clear(_seasonBody);
             var bar = UIKit.Card("Bar", _seasonTabs, Color.white); bar.rectTransform.Fill();

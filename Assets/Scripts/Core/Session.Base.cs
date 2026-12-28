@@ -96,18 +96,21 @@ namespace LastTide.Core
             string heldId = held >= 0 && held < State.backpack.Count && !State.backpack[held].Empty ? State.backpack[held].id : null;
             var bag = State.backpack.Skip(Content.PocketSlots).ToList();
             var items = bag.Where(s => !s.Empty).Select(s => new Slot { id = s.id, n = s.n, wear = s.wear }).ToList();
+            int heldAt = held >= Content.PocketSlots && heldId != null ? bag.Take(held - Content.PocketSlots).Count(s => !s.Empty) : -1;
+            var heldItem = heldAt >= 0 ? items[heldAt] : null;   // the very one: another of its kind may be worn, or in a pocket
+            Slot heldIn = null;
             foreach (var s in bag) s.Clear();
             int Rank(Slot s) { var d = Content.Item(s.id); return d == null ? 9 : d.Gear != GearSlot.None ? 0 : d.Kind == ItemKind.Weapon ? 1 : d.Kind == ItemKind.Tool ? 2 : d.Kind == ItemKind.Medical ? 3 : d.Kind == ItemKind.Food || d.Kind == ItemKind.Drink ? 4 : 5; }
             foreach (var s in items.OrderBy(Rank).ThenBy(s => s.id).ThenByDescending(s => s.n))
             {
                 var stack = Content.Item(s.id)?.Stack ?? 20;
                 var into = bag.FirstOrDefault(b => !b.Empty && b.id == s.id && b.n < stack && stack > 1);
-                if (into != null) { int k = Math.Min(s.n, stack - into.n); into.n += k; s.n -= k; }
-                if (s.n > 0) { var e = bag.First(b => b.Empty); e.id = s.id; e.n = s.n; e.wear = s.wear; }
+                if (into != null) { int k = Math.Min(s.n, stack - into.n); into.n += k; s.n -= k; if (s == heldItem) heldIn = into; }
+                if (s.n > 0) { var e = bag.First(b => b.Empty); e.id = s.id; e.n = s.n; e.wear = s.wear; if (s == heldItem) heldIn = e; }
             }
             if (held < 0 || held >= Content.PocketSlots)   // pockets don't move
             {
-                State.equipped = heldId == null ? -1 : State.backpack.FindIndex(b => !b.Empty && b.id == heldId);
+                State.equipped = heldIn == null ? -1 : State.backpack.IndexOf(heldIn);
                 if (State.equipped < 0) AutoEquip();
             }
             Changed?.Invoke();

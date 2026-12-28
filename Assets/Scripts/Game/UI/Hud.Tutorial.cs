@@ -233,7 +233,12 @@ namespace LastTide.Game
                 {
                     var craft = _bpOpen ? _bpCard.Find("Craft") as RectTransform : null;
                     bool making = s.State.jobs.Any(j => j.recipe == "spear");
-                    if (_bpOpen && craft != null && !making && s.CraftBlocked("spear", 1) == null)
+                    if (_bpOpen && _bpSel != "spear" && !making)
+                    {
+                        say = "First the <color=#FFD15C>Wooden Spear</color>: pick it from the list.";
+                        hand = false; dim = 0f;
+                    }
+                    else if (_bpOpen && craft != null && !making && s.CraftBlocked("spear", 1) == null)
                     {
                         targets = new[] { craft };
                         say = "The spear's blueprint. If I have what it takes, tap <color=#FFD15C>CRAFT</color>.";

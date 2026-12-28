@@ -39,6 +39,12 @@ namespace LastTide.Game
             foreach (var sp in Spot.All)
             {
                 if (!sp.Active || sp.Blocked || !sp.Reachable) continue;
+                if (sp == Current && !Working)
+                {
+                    // Standing in it with nothing happening: a panel that was closed opens again, else the next ring is meant.
+                    if (Hud.Instance != null && Hud.Instance.Reopen()) return;
+                    continue;
+                }
                 float d = Vector3.Distance(sp.Pos, transform.position);
                 if (d < bd) { bd = d; best = sp; }
             }
@@ -100,6 +106,8 @@ namespace LastTide.Game
             // walking, no work in a ring and no swings at enemies, which are frozen meanwhile.
             bool frozen = Hud.Instance != null && Hud.Instance.Blocking;
             if (frozen) { input = Vector2.zero; _walkTo = null; }
+            bool building = Hud.Instance != null && Hud.Instance.Building;   // placing pieces: rings around him don't open their panels under the build bar
+            if (building) _walkTo = null;
 
             // The hand button walks to its target until the stick takes over.
             if (input.sqrMagnitude > 0.01f) _walkTo = null;
@@ -171,7 +179,7 @@ namespace LastTide.Game
             }
             _act = Act.None;
             Working = false;
-            if (Current != null && mag < 0.08f && _target == null && !frozen)
+            if (Current != null && mag < 0.08f && _target == null && !frozen && !building)
             {
                 _act = Current.Work(this, dt);
                 Working = _act != Act.None;

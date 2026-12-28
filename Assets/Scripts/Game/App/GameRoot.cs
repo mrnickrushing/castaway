@@ -207,7 +207,7 @@ namespace LastTide.Game
                 () =>
                 {
                     if (cloud.level > here || CloudSave.Fresh) ConfirmReplace(meta, cloud, here);
-                    else KeepThisIsland(meta);
+                    else KeepThisIsland(meta, cloud);
                 }, "KEEP THIS ONE",
                 // Closed some other way (Back, or another question on top): nothing is decided, it is asked again later.
                 () => _offering = false, true);
@@ -217,13 +217,14 @@ namespace LastTide.Game
         {
             Hud.Instance.Confirm("Replace the saved island?",
                 "The island saved in " + CloudSave.Name + " is level " + cloud.level + ". Keeping this one (level " + here + ") erases it for good.",
-                "REPLACE IT", () => KeepThisIsland(meta),
+                "REPLACE IT", () => KeepThisIsland(meta, cloud),
                 () => { _offering = false; OfferCloud(meta, cloud); }, "GO BACK",
                 () => _offering = false, true);
         }
 
-        void KeepThisIsland(CloudMeta meta)
+        void KeepThisIsland(CloudMeta meta, GameState cloud)
         {
+            G.Session.CarryPurchases(cloud, false);   // what was paid for on the other device isn't thrown away with its island
             Telemetry.Record("Cloud.choice", ("Cloud.kept", "local"));
             CloudSave.MarkSeen(meta);
             _offering = false;
@@ -443,6 +444,7 @@ namespace LastTide.Game
             var bed = G.Session.AtHome ? G.Session.Bed : null;
             if (bed != null) { Quaternion r; CampGrid.Pose(bed, out p, out r); p += r * new Vector3(1.15f, 0, 0); }   // clear of the bed, on this side of a wall
             Player.Instance.Place(p, 0);
+            G.Session.State.px = p.x; G.Session.State.pz = p.z; G.Session.State.placed = true;
             Save();
             if (G.Session.LastFallLeftBag && G.Session.NewestBag != null)
                 Hud.Instance.ConfirmOrWatch("Recover your backpack?", "Your backpack lies where you fell (the pockets stayed with you). Get it back right now for " + Session.RecoverBagCost + " doubloons, or walk back for it.", "RECOVER " + Session.RecoverBagCost,

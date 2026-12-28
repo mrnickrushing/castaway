@@ -53,6 +53,7 @@ namespace LastTide.Game
             if (!_pathOpen) return;
             var s = G.Session;
             Clear(_pathBody);
+            _pathBody.offsetMin = new Vector2(Mathf.Max(90, EdgeLeft + 45), 30);   // the arrow to the chapter before stands left of the card
             // The card and the rows need 1700 across: on a narrower canvas (16:9 phones, iPads) shrink the whole body
             // from its top-left corner rather than let the CLAIM column run under CLOSE.
             FitWidth(_pathBody, 1700);
