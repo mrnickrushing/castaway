@@ -36,7 +36,7 @@ Shader "LastTide/Terrain"
         // Meters per texture tile for grass, dry grass, dirt, sand, rock, gravel.
         static const float kTile[6] = { 4.5, 4.0, 3.5, 5.0, 7.0, 3.0 };
         // Per layer color correction so the photo textures sit in the game's warm palette.
-        static const float3 kTint[6] = { float3(0.95, 1.02, 0.9), float3(0.92, 1.0, 0.85), float3(1.0, 0.97, 0.92), float3(1.08, 1.04, 0.96), float3(1.0, 0.97, 0.94), float3(1.06, 1.03, 0.97) };
+        static const float3 kTint[6] = { float3(1.32, 1.34, 1.06), float3(0.92, 1.0, 0.85), float3(1.0, 0.97, 0.92), float3(1.08, 1.04, 0.96), float3(1.0, 0.97, 0.94), float3(1.06, 1.03, 0.97) };
         ENDHLSL
 
         Pass

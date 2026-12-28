@@ -158,15 +158,17 @@ namespace LastTide.Core
         public int ForcedSky = -1;
 
         /// <summary>The sky over the whole archipelago, turning each real hour: mostly fair, rain often, a storm now and
-        /// then. Fair until the camp is settled, so the first day is never a storm.</summary>
+        /// then. Fair until level 5: the first impression of the islands is a sunny one.</summary>
         public Sky Sky
         {
             get
             {
                 if (ForcedSky >= 0) return (Sky)ForcedSky;
-                return Settled ? SkyAt(RealNow()) : Sky.Fair;
+                return SkyTurns ? SkyAt(RealNow()) : Sky.Fair;
             }
         }
+
+        public bool SkyTurns { get { return Settled && State.level >= 5; } }
 
         /// <summary>The sky at a real time (seconds), now or ahead: the forecast is fixed, so the widget can show it.</summary>
         public static Sky SkyAt(double t)
@@ -181,7 +183,7 @@ namespace LastTide.Core
         {
             double now = RealNow();
             var r = new ShoreReport { settled = Settled, hour0 = (long)Math.Floor(now / 3600) * 3600, tide = Tide != null ? Tide.Name : "" };
-            for (int h = 0; h < ShoreReport.Hours; h++) r.sky[h] = Settled ? (int)SkyAt(r.hour0 + h * 3600.0) : 0;
+            for (int h = 0; h < ShoreReport.Hours; h++) r.sky[h] = SkyTurns ? (int)SkyAt(r.hour0 + h * 3600.0) : 0;
             r.bottleAt = BottleWaiting ? 0 : (long)(Today + 1) * 86400 - UtcOffsetSeconds;
             r.offersEnd = (long)(now + OffersLeft);
             r.energyFullAt = State.energy >= World.EnergyMax ? 0 : (long)(now + NextEnergyIn + (World.EnergyMax - Math.Floor(State.energy) - 1) * World.EnergyEvery);

@@ -15,10 +15,11 @@ namespace LastTide.Game
         Light _sun, _halo;
         public float Night { get; private set; }   // 0 day .. 1 full night
 
-        static readonly Color SunDay = new Color(1f, 0.94f, 0.8f), SunGold = new Color(1f, 0.64f, 0.34f), SunDawn = new Color(1f, 0.72f, 0.66f), Moon = new Color(0.55f, 0.65f, 1f);
-        internal static readonly Color SkyDay = new Color(0.54f, 0.67f, 0.86f), SkyNight = new Color(0.2f, 0.28f, 0.55f);
-        internal static readonly Color EqDay = new Color(0.5f, 0.55f, 0.48f), EqNight = new Color(0.12f, 0.17f, 0.34f);
-        internal static readonly Color GroundDay = new Color(0.36f, 0.32f, 0.26f), GroundNight = new Color(0.04f, 0.05f, 0.1f);
+        static readonly Color SunDay = new Color(1f, 0.95f, 0.84f), SunGold = new Color(1f, 0.64f, 0.34f), SunDawn = new Color(1f, 0.72f, 0.66f), Moon = new Color(0.55f, 0.65f, 1f);
+        internal static readonly Color SkyDay = new Color(0.72f, 0.86f, 1.02f), SkyNight = new Color(0.2f, 0.28f, 0.55f);
+        internal static readonly Color EqDay = new Color(0.7f, 0.74f, 0.64f), EqNight = new Color(0.12f, 0.17f, 0.34f);
+        internal static readonly Color GroundDay = new Color(0.54f, 0.48f, 0.38f), GroundNight = new Color(0.04f, 0.05f, 0.1f);
+        static readonly Color SkyTopDay = new Color(0.07f, 0.3f, 0.72f), SkyTopDusk = new Color(0.2f, 0.2f, 0.42f), SkyTopNight = new Color(0.006f, 0.012f, 0.04f);
         static readonly Color FogDay = new Color(0.62f, 0.8f, 0.86f), FogDusk = new Color(0.86f, 0.6f, 0.5f), FogNight = new Color(0.05f, 0.08f, 0.16f);
 
         UnityEngine.Rendering.Volume _grade, _day, _gold;
@@ -42,14 +43,14 @@ namespace LastTide.Game
         {
             switch (location)
             {
-                case "grove": return new Look(0.12f, 14, 2, -6, new Color(0.96f, 1.02f, 0.93f), new Color(0.6f, 0.82f, 0.74f));     // lush green
-                case "shore": return new Look(0.2f, 6, -2, 0, new Color(1f, 1f, 0.98f), new Color(0.7f, 0.84f, 0.9f));             // wide and bright
+                case "grove": return new Look(0.24f, 18, 2, -6, new Color(0.96f, 1.02f, 0.93f), new Color(0.6f, 0.82f, 0.74f));     // lush green
+                case "shore": return new Look(0.3f, 12, -2, 0, new Color(1f, 1f, 0.98f), new Color(0.7f, 0.84f, 0.9f));             // wide and bright
                 case "ridge": return new Look(0.26f, -4, -4, 0, new Color(1f, 1f, 1.02f), new Color(0.82f, 0.86f, 0.9f));          // pale limestone glare
-                case "pier": return new Look(0.12f, 6, -6, 0, new Color(0.97f, 1f, 1.03f), new Color(0.62f, 0.78f, 0.88f));        // fresh sea air
-                case "lighthouse": return new Look(0.08f, 2, -10, 2, new Color(0.95f, 0.99f, 1.05f), new Color(0.66f, 0.76f, 0.86f)); // cool and windswept
+                case "pier": return new Look(0.24f, 12, -6, 0, new Color(0.97f, 1f, 1.03f), new Color(0.62f, 0.78f, 0.88f));        // fresh sea air
+                case "lighthouse": return new Look(0.18f, 6, -10, 2, new Color(0.95f, 0.99f, 1.05f), new Color(0.66f, 0.76f, 0.86f)); // cool and windswept
                 case "cave": return new Look(-0.02f, -6, -14, -4, new Color(0.9f, 1f, 1.02f), new Color(0.44f, 0.64f, 0.66f));     // cold teal
                 case "pirates": return new Look(0.06f, 4, 14, 4, new Color(1.04f, 0.95f, 0.86f), new Color(0.8f, 0.66f, 0.52f));   // smoky orange
-                default: return new Look(0.16f, 8, 4, 0, new Color(1.01f, 0.99f, 0.95f), new Color(0.64f, 0.82f, 0.88f));           // Wreck Cove: warm tropical
+                default: return new Look(0.3f, 14, 4, 0, new Color(1.01f, 0.99f, 0.95f), new Color(0.72f, 0.89f, 0.97f));           // Wreck Cove: warm tropical
             }
         }
 
@@ -130,7 +131,7 @@ namespace LastTide.Game
 
             // The sun crosses the sky by day; the moon rides high and cold at night.
             float dayT = Mathf.Clamp01(p / 0.66f);
-            float elev = Mathf.Lerp(Mathf.Max(Mathf.Sin(dayT * Mathf.PI) * 55 + 12, 20), 50, night);   // never so low the island is all shadow
+            float elev = Mathf.Lerp(Mathf.Max(Mathf.Sin(dayT * Mathf.PI) * 45 + 24, 22), 50, night);   // never so low the island is all shadow
             float yaw = Mathf.Lerp(-80 + dayT * 160, 30, night);
             _sun.transform.rotation = Quaternion.Euler(elev, yaw, 0);
             var dayCol = Color.Lerp(SunDay, eve >= dawn ? SunGold : SunDawn, Mathf.Clamp01(dusk));
@@ -138,8 +139,8 @@ namespace LastTide.Game
             // Weather: rain greys the day, a storm darkens it (eased, so the sky never snaps over on the hour).
             var sky = G.Session != null ? G.Session.Sky : LastTide.Core.Sky.Fair;
             _gloom = Mathf.MoveTowards(_gloom, GameRoot.Instance != null && GameRoot.Instance.OnMap ? 0 : sky == LastTide.Core.Sky.Storm ? 1f : sky == LastTide.Core.Sky.Rain ? 0.5f : 0f, Time.deltaTime * 0.25f);
-            _sun.intensity = Mathf.Lerp(1.95f + dusk * 0.2f, 0.85f, night) * Mathf.Lerp(1f, 0.4f, _gloom * (1 - night));
-            _sun.shadowStrength = Mathf.Lerp(0.85f - dusk * 0.2f, 0.45f, night);   // long evening shadows stay soft
+            _sun.intensity = Mathf.Lerp(2.35f + dusk * 0.1f, 0.85f, night) * Mathf.Lerp(1f, 0.4f, _gloom * (1 - night));
+            _sun.shadowStrength = Mathf.Lerp(0.72f - dusk * 0.12f, 0.45f, night);   // long evening shadows stay soft
 
             RenderSettings.ambientSkyColor = Color.Lerp(Color.Lerp(SkyDay, new Color(0.78f, 0.6f, 0.62f), dusk * 0.55f), SkyNight, night);
             RenderSettings.ambientEquatorColor = Color.Lerp(Color.Lerp(EqDay, new Color(0.74f, 0.6f, 0.52f), dusk * 0.6f), EqNight, night);
@@ -153,6 +154,13 @@ namespace LastTide.Game
             Rain.Set(_gloom);
             RenderSettings.fogStartDistance = Mathf.Lerp(60, 25, _gloom); RenderSettings.fogEndDistance = Mathf.Lerp(220, 120, _gloom);      // GameRoot's fair-weather distances, drawn in by the weather
             if (CameraRig.Instance != null) CameraRig.Instance.Cam.backgroundColor = fog;
+            // The sky (Sky.shader): the haze's colour at the horizon, so distant hills melt into it.
+            Shader.SetGlobalColor("_SkyHorizon", fog.linear * 1.15f);
+            Shader.SetGlobalColor("_SkyGround", fog.linear);
+            Shader.SetGlobalColor("_SkyTop", Color.Lerp(Color.Lerp(Color.Lerp(SkyTopDay, SkyTopDusk, dusk), SkyTopNight, night), fog.linear * 0.8f, _gloom));
+            Shader.SetGlobalColor("_SunColor", _sun.color.linear * (night > 0.5f ? 0.12f : 0.8f) * (1 - _gloom));
+            Shader.SetGlobalVector("_SunDir", -_sun.transform.forward);
+            Shader.SetGlobalFloat("_StarAmount", night * (1 - _gloom) * 0.8f);
             var pl = Player.Instance;
             bool halo = night > 0.01f && pl != null && pl.gameObject.activeInHierarchy;
             _halo.enabled = halo;

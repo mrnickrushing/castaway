@@ -13,11 +13,11 @@ namespace LastTide.Game
         public Camera Cam { get; private set; }
         Transform _target;
         Vector3 _focus;
-        /// <summary>The usual view: 14 m (17 left the castaway a speck, about 60 px tall on a phone).</summary>
-        public const float DefaultDistance = 14f;
+        /// <summary>The usual view: 11 m on a phone, 13 on a tablet (from 14 up the castaway is a speck on a phone).</summary>
+        public static float DefaultDistance { get { return UIKit.Phone ? 11f : 13f; } }
         public float Distance = DefaultDistance;
         /// <summary>Looking down at the usual distance and further out; flatter close in, nearly over the shoulder.</summary>
-        public float Pitch { get { return Mathf.Lerp(CloseUpPitch, 52f, Mathf.InverseLerp(MinDist, 17f, Distance)); } }
+        public float Pitch { get { return Mathf.Lerp(CloseUpPitch, 50f, Mathf.InverseLerp(MinDist, 18f, Distance)); } }
         /// <summary>When set, the camera looks here instead of at the castaway (build mode follows the ghost).</summary>
         public Vector3? Focus;
         const float MinDist = 6f, MaxDist = 32f, CloseUpPitch = 30f;
@@ -33,7 +33,8 @@ namespace LastTide.Game
             rig.Cam.fieldOfView = 38;
             rig.Cam.nearClipPlane = 0.5f;
             rig.Cam.farClipPlane = 900;
-            rig.Cam.clearFlags = CameraClearFlags.SolidColor;
+            rig.Cam.clearFlags = CameraClearFlags.Skybox; // only seen on the opening view and close in on a ridge
+            RenderSettings.skybox = Materials.Sky;
             rig.Cam.backgroundColor = new Color(0.62f, 0.8f, 0.86f);
             go.tag = "MainCamera";
             var restart = GameObject.Find("Restart"); // a game started over: its stand-in listener goes as this one comes
@@ -77,6 +78,35 @@ namespace LastTide.Game
                 yield return null;
             }
             Distance = was; _panRate = 5f; _flyover = null;
+        }
+
+        /// <summary>A new game opens on the wreck, the beach and the hills seen from the water, then glides in to the castaway.
+        /// The usual camera only ever looks inland, so without this the sea never shows. Moving the stick hurries it.</summary>
+        public void Opening() { if (!Opened) StartCoroutine(OpeningRun()); }
+        public bool Opened { get; private set; }
+        public bool Opening_ { get { return _open > 0; } }
+        float _open; // 1 on the opening view .. 0 on the castaway
+
+        System.Collections.IEnumerator OpeningRun()
+        {
+            Opened = true;
+            _open = 1;
+            for (float t = 0; t < 2.6f; t += Time.unscaledDeltaTime) { _drift = t; if (Hurry()) break; yield return null; }
+            float from = _drift;
+            for (float t = 0; t < 1; t += Time.unscaledDeltaTime / (Hurry() ? 0.7f : 2.6f)) { _drift = from + t; _open = 1 - Mathf.SmoothStep(0, 1, t); yield return null; }
+            _open = 0;
+        }
+
+        float _drift;
+        static bool Hurry() { return Player.Instance != null && Player.Instance.Velocity.sqrMagnitude > 0.5f; }
+
+        void Open()
+        {
+            if (_open <= 0) return;
+            var at = Island.Wreck + new Vector3(-30f + _drift * 1.2f, 9f, -30f + _drift * 0.8f);
+            var look = Quaternion.LookRotation(Island.Wreck + new Vector3(-9f, 7f, 14f) - at);
+            transform.position = Vector3.Lerp(transform.position, at, _open);
+            transform.rotation = Quaternion.Slerp(transform.rotation, look, _open);
         }
 
         /// <summary>A jolt that dies away in about a third of a second (the castaway taking a blow). Bigger calls win.</summary>
@@ -173,8 +203,9 @@ namespace LastTide.Game
             Pinch();
             if (!Hud.OverUI(-1) && !Blocked) Distance = Mathf.Clamp(Distance - Input.mouseScrollDelta.y, MinDist, MaxDist);
             Snap();
+            Open();
             // Trees and roofs between the camera and the castaway (or the build ghost) step aside.
-            if ((GameRoot.Instance != null && GameRoot.Instance.OnMap) || _flyover != null) _seeThrough.ShowAll();   // the landmark is the point of a flyover
+            if ((GameRoot.Instance != null && GameRoot.Instance.OnMap) || _flyover != null || _open > 0) _seeThrough.ShowAll();   // the landmark is the point of a flyover
             else
             {
                 var p = Player.Instance;

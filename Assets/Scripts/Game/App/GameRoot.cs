@@ -389,7 +389,7 @@ namespace LastTide.Game
             bloom.scatter.Override(0.65f);
             var color = profile.Add<ColorAdjustments>(true);
             color.saturation.Override(18f);
-            color.contrast.Override(14f);
+            color.contrast.Override(8f);
             color.postExposure.Override(0.45f);
             color.colorFilter.Override(new Color(1f, 0.98f, 0.95f));
             var wb = profile.Add<WhiteBalance>(true);

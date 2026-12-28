@@ -35,7 +35,7 @@ namespace LastTide.Game
         /// </summary>
         void BuildButtons(RectTransform safe)
         {
-            ActionButton(safe, "hand", new Vector2(-190, 70), 180, () => Player.Instance.Interact(), new Color(0.08f, 0.24f, 0.26f, 0.9f));
+            _handBtn = ActionButton(safe, "hand", new Vector2(-190, 70), 180, () => Player.Instance.Interact(), new Color(0.08f, 0.24f, 0.26f, 0.9f));
             _weaponSlot = ActionButton(safe, null, new Vector2(-120, 290), 160, () => Player.Instance.Attack(), new Color(0.08f, 0.1f, 0.1f, 0.6f));
             _weaponRing = UIKit.Img("Cooldown", _weaponSlot, UIKit.RingSprite, new Color(1, 1, 1, 0.8f));
             _weaponRing.rectTransform.Fill(-4);
@@ -102,7 +102,7 @@ namespace LastTide.Game
         }
 
         Image _weaponRing;
-        RectTransform _targetBtn, _sneakBtn, _autoBtn;
+        RectTransform _handBtn, _targetBtn, _sneakBtn, _autoBtn;
 
         RectTransform ActionButton(RectTransform parent, string sym, Vector2 pos, float size, System.Action act, Color c)
         {
@@ -333,7 +333,7 @@ namespace LastTide.Game
                 if (w != null) UIKit.ItemIcon(holder, w, 120);
                 else { var f = UIKit.Label("Fists", holder, "FISTS", 28, UIKit.Sand, TextAnchor.MiddleCenter); f.rectTransform.Fill(); }
             }
-            _buildButton.gameObject.SetActive(s.AtHome);
+            _buildButton.gameObject.SetActive(s.AtHome && QuestPast("shelter"));
             int claim = s.Claimable;
             _pathBadge.transform.parent.gameObject.SetActive(claim > 0);
             _pathBadge.text = claim > 9 ? "9+" : claim.ToString();

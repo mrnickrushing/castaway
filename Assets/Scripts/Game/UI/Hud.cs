@@ -62,6 +62,8 @@ namespace LastTide.Game
             BuildQuest(safe);
             BuildPanels(safe);
             GrowHudOnPhones();
+            _field = safe.gameObject.AddComponent<CanvasGroup>();
+            PaceButtons();
             BuildCombat();      // after growing: the red edge covers the screen at its own size
             BuildBlueprints();
             BuildBuildMode();
