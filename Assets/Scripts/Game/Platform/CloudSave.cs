@@ -18,7 +18,8 @@ namespace LastTide.Game
     /// </summary>
     public static class CloudSave
     {
-        const string SaveKey = "lasttide.save", MetaKey = "lasttide.meta", SeenPref = "cloud.seen", SeenSeqPref = "cloud.seenseq", PushedPref = "cloud.pushed", StartOverPref = "cloud.startover", FreshPref = "cloud.fresh", ErasePref = "cloud.erase";
+        const string SaveKey = "lasttide.save", MetaKey = "lasttide.meta", SeenPref = "cloud.seen", SeenSeqPref = "cloud.seenseq", PushedPref = "cloud.pushed", StartOverPref = "cloud.startover", FreshPref = "cloud.fresh", ErasePref = "cloud.erase",
+            KnownPref = "cloud.known", BeforePref = "cloud.before", OwnerPref = "cloud.owner";
         const float Every = 60f;
         static float _next;
 
@@ -49,7 +50,7 @@ namespace LastTide.Game
         static void Commit(string note, bool force = false) { PlayCloud.Commit(note, force); }
         public static bool Available { get { return PlayCloud.Ready; } }
         public const string Name = "Google Play Games";
-        static CloudSave() { PlayCloud.Changed += Recheck; }
+        static CloudSave() { PlayCloud.Changed += Recheck; PlayCloud.Written += Confirmed; }
         static bool Known { get { return PlayCloud.Ready; } }
         static void Poll() { }
 #else
@@ -90,7 +91,26 @@ namespace LastTide.Game
             if (meta == null) return;
             Seen = meta.SavedAt;
             if (meta.Seq > SeenSeq) SeenSeq = meta.Seq;
+            PlayerPrefs.SetString(KnownPref, meta.ToString());
+            PlayerPrefs.SetString(OwnerPref, PlayCloud.PlayerId ?? "");
+            PlayerPrefs.Save();
         }
+
+        /// <summary>The cloud copies this device may write over: the last one it took, kept over or wrote, and the one that
+        /// was there before its last write (still there when that write never arrived).</summary>
+        public static string[] KnownCopies { get { return new[] { PlayerPrefs.GetString(KnownPref, ""), PlayerPrefs.GetString(BeforePref, "") }; } }
+
+        /// <summary>Android: Play confirms that everything put into the saved game is in the player's account.</summary>
+        static void Confirmed()
+        {
+            if (PlayerPrefs.GetInt(ErasePref, 0) != 0 && OwesErase()) { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseForPref); }
+            var meta = Meta();
+            if (meta != null && meta.Device == Me) PlayerPrefs.SetString(PushedPref, meta.SavedAt.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>The deletion still owed is this Play Games player's (or was asked for by an older build that didn't note whose).</summary>
+        static bool OwesErase() { return !PlayerPrefs.HasKey(EraseForPref) || PlayerPrefs.GetString(EraseForPref, "") == PlayCloud.PlayerId; }
 
         /// <summary>
         /// A new island begun with nothing saved on the device, before the cloud copy had been read: on Android the
@@ -112,13 +132,17 @@ namespace LastTide.Game
                 if (Fresh) { if (!Known) return CloudStep.Wait; Fresh = false; }   // synced and empty: nothing to protect
                 return CloudStep.Upload;
             }
-            return CloudRules.Decide(true, meta, Me, Seen, Fresh, SeenSeq);
+            // Another Play Games player's account now: this phone has decided nothing about their island yet.
+            string owner = PlayerPrefs.GetString(OwnerPref, "");
+            bool stranger = PlayCloud.Supported && owner.Length > 0 && owner != PlayCloud.PlayerId;
+            return CloudRules.Decide(true, meta, Me, Seen, Fresh || stranger, SeenSeq, KnownCopies);
         }
 
         /// <summary>Delete account couldn't reach the cloud copy (offline, or not signed in to Play Games): it is
         /// erased the first time the cloud can be reached, before anything else is written there.</summary>
-        public static void EraseLater(string whose) { PlayerPrefs.SetInt(ErasePref, 1); PlayerPrefs.SetString(EraseForPref, whose ?? ""); PlayerPrefs.Save(); }
-        const string EraseForPref = "cloud.erasefor";
+        public static void EraseLater(string whose) { PlayerPrefs.SetInt(ErasePref, 1); PlayerPrefs.SetString(EraseForPref, whose ?? ""); PlayerPrefs.SetString(EraseAtPref, Math.Max(_erasing, DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60).ToString(System.Globalization.CultureInfo.InvariantCulture)); PlayerPrefs.Save(); }
+        const string EraseForPref = "cloud.erasefor", EraseAtPref = "cloud.eraseat";
+        static double _erasing;   // saved-at of the copy being deleted
 
         static void FinishErase()
         {
@@ -136,9 +160,15 @@ namespace LastTide.Game
                     if (PlayCloud.PlayerId != whose) return;
                 }
             }
-            LTCloudRemove(SaveKey); LTCloudRemove(MetaKey); Commit("", true);
-            PlayerPrefs.DeleteKey(ErasePref);
-            PlayerPrefs.DeleteKey(EraseForPref);
+            var there = Meta(); double until;
+            if (there != null && double.TryParse(PlayerPrefs.GetString(EraseAtPref, ""), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out until) && there.SavedAt > until)
+            {
+                // Saved after the deletion, on another device: not the island that was to go. Nothing is owed any more.
+                PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseForPref); PlayerPrefs.Save();
+                return;
+            }
+            if (there == null || there.Device != Me || !PlayerPrefs.HasKey(KnownPref)) { LTCloudRemove(SaveKey); LTCloudRemove(MetaKey); Commit("", true); }
+            if (!PlayCloud.Supported) { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseForPref); }   // Android: once Play has written it (Confirmed)
             PlayerPrefs.DeleteKey(FreshPref);
             PlayerPrefs.Save();
             Debug.Log("[LastTide] erased the cloud copy left from Delete account");
@@ -186,29 +216,32 @@ namespace LastTide.Game
 
         /// <summary>Writes the save to iCloud (at most once a minute unless <paramref name="now"/>), unless another
         /// device has saved since: then <see cref="NewerElsewhere"/> fires and nothing is written.</summary>
-        public static void Push(GameState s, bool now = false)
+        /// <returns>false when nothing was put into the cloud (no account, another device's save to decide about, or too soon).</returns>
+        public static bool Push(GameState s, bool now = false)
         {
             Poll();
-            if (!now && Time.unscaledTime < _next) return;
+            if (!now && Time.unscaledTime < _next) return false;
             _next = Time.unscaledTime + Every;
-            if (!Available || s == null) return;
+            if (!Available || s == null) return false;
             try
             {
                 FinishErase();
                 var meta = Meta();
                 var step = Step(meta);
-                if (step == CloudStep.Wait) return;
-                if (step == CloudStep.Offer) { NewerElsewhere?.Invoke(meta); return; }
+                if (step == CloudStep.Wait) return false;
+                if (step == CloudStep.Offer) { NewerElsewhere?.Invoke(meta); return false; }
                 long seq = CloudRules.NextSeq(meta, SeenSeq);
                 LTCloudSet(SaveKey, Pack(JsonUtility.ToJson(s)));
-                LTCloudSet(MetaKey, new CloudMeta { SavedAt = s.savedAt, Level = s.level, Device = Me, Seq = seq }.ToString());
+                var ours = new CloudMeta { SavedAt = s.savedAt, Level = s.level, Device = Me, Seq = seq };
+                if (meta != null && meta.Device != Me) PlayerPrefs.SetString(BeforePref, meta.ToString());
+                MarkSeen(ours);
+                LTCloudSet(MetaKey, ours.ToString());
                 Commit("Level " + s.level);
-                Seen = s.savedAt;
-                SeenSeq = seq;
-                PlayerPrefs.SetString(PushedPref, s.savedAt.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+                if (!PlayCloud.Supported) PlayerPrefs.SetString(PushedPref, s.savedAt.ToString("R", System.Globalization.CultureInfo.InvariantCulture));   // Android: when Play confirms it
                 PlayerPrefs.Save();
+                return true;
             }
-            catch (Exception e) { Debug.LogWarning("iCloud save failed: " + e.Message); }
+            catch (Exception e) { Debug.LogWarning("iCloud save failed: " + e.Message); return false; }
         }
 
         /// <summary>
@@ -218,7 +251,9 @@ namespace LastTide.Game
         public static void StartOver()
         {
             PlayerPrefs.SetInt(StartOverPref, 1);
-            MarkSeen(Meta());   // ours may overwrite it
+            // Ours may write over a copy this device has already settled about; one it hasn't is still asked about.
+            var meta = Meta();
+            if (meta != null && Step(meta) == CloudStep.Upload) MarkSeen(meta); else if (meta != null) Fresh = true;
             PlayerPrefs.Save();
         }
 
@@ -236,12 +271,17 @@ namespace LastTide.Game
         public static bool Erase()
         {
             bool done = Available;
+            var last = Meta();
+            _erasing = Math.Max(Seen, last != null ? last.SavedAt : 0);   // the clock that stamped it may have been fast
             if (done) { LTCloudRemove(SaveKey); LTCloudRemove(MetaKey); Commit("", true); }
             PlayerPrefs.DeleteKey(FreshPref);
             PlayerPrefs.DeleteKey(SeenPref);
             PlayerPrefs.DeleteKey(SeenSeqPref);
             PlayerPrefs.DeleteKey(PushedPref);
-            return done || !PlayCloud.Supported;   // iPhone without iCloud: there is no cloud copy to erase
+            PlayerPrefs.DeleteKey(KnownPref); PlayerPrefs.DeleteKey(BeforePref); PlayerPrefs.DeleteKey(OwnerPref);
+            // Android: asked for, but only gone once Play says so: it stays owed until then (Confirmed). An iPhone signed
+            // out of iCloud owes it too: a copy from before may still be there when it signs in again.
+            return done && !PlayCloud.Supported;
         }
 
         static string Pack(string json)

@@ -111,6 +111,7 @@ namespace LastTide.Core
                 if (got > 0) { Gained?.Invoke(r.Output, got); Tally("craft", got); if (r.Station == "campfire") SetFlag("cooked"); }
                 // A weapon you just made goes in your hand, as one picked up does.
                 if (got > 0 && Content.Item(r.Output).Kind == ItemKind.Weapon && State.equipped < 0) AutoEquip();
+                if (got < j.count && _toldReady != j) { _toldReady = j; Toast?.Invoke(Content.NameOf(r.Output) + " ready: make room in your backpack"); }
                 j.count -= got;
                 if (j.count <= 0) { State.jobs.RemoveAt(i); Changed?.Invoke(); CheckQuests(); }
             }
@@ -123,6 +124,8 @@ namespace LastTide.Core
                 if (rain.stored >= Content.RainCap) rain.stamp = Now;
             }
         }
+
+        JobState _toldReady;   // the finished craft the player has been told is waiting for room
 
         static float Clamp(float v) { return v < 0 ? 0 : v > 100 ? 100 : v; }
 
@@ -192,7 +195,12 @@ namespace LastTide.Core
             return null;
         }
 
-        public float HarvestSeconds(string kind) { return Content.Nodes[kind].Seconds; }
+        public float HarvestSeconds(string kind)
+        {
+            var d = Content.Nodes[kind];
+            int slot = d.Needs == ToolUse.None ? -1 : ToolFor(d.Needs);
+            return d.Seconds * (slot >= 0 && State.backpack[slot].id.StartsWith("iron_") ? 0.7f : 1f);   // iron "bites deep" and "makes short work of rock"
+        }
 
         /// <summary>One harvest: items into the backpack, tool wear, the node used up a little.</summary>
         public bool Harvest(string key, string kind)
@@ -218,10 +226,11 @@ namespace LastTide.Core
                 if (d.Bonus != null) foreach (var b in d.Bonus) Give(b.id, b.n);
                 n.respawnAt = d.Respawn < 0 ? 0 : Now + d.Respawn;
             }
+            if (kind == "treasure") Tally("loot");
             if (kind == "hatchet_pickup") SetFlag("got_hatchet");
             if (kind == "plan") FindPlan(State.location);
-            if (kind == "fishspot" && HasPerk("perk_weir") && _rng.NextDouble() < 0.5) Give("fish", 1);
-            if (kind == "fishspot" && Sky != Sky.Fair && _rng.NextDouble() < 0.35) Give("fish", 1);       // they bite in the rain
+            if (kind == "fishspot" && HasPerk("perk_weir") && _rng.NextDouble() < 0.5) { Give("fish", 1); Tally("gather:fish"); }
+            if (kind == "fishspot" && Sky != Sky.Fair && _rng.NextDouble() < 0.35) { Give("fish", 1); Tally("gather:fish"); }       // they bite in the rain
             if (kind == "tidepool" && IsNight && _rng.NextDouble() < 0.25) Give("pearl", 1);            // the pools give up more after dark
             RollPossibleLoot();
             AddXp(2);
@@ -242,13 +251,16 @@ namespace LastTide.Core
 
         static bool NeedsNoRoom(string id) { return id == "doubloon" || id.StartsWith("pet_"); }
 
+        /// <summary>The journal remembers an island's own material once any of it has been picked up.</summary>
+        void MarkFound(string id) { var i = Content.IslandOf(id); if (i != null && i.Ingredient == id) SetFlag("found_" + id); }
+
         int Put(string id, int n)
         {
             if (id == "doubloon") { State.coins += n; TripGained(id, n); Gained?.Invoke(id, n); Changed?.Invoke(); return n; }
             if (id.StartsWith("pet_")) { UnlockPet(id.Substring(4)); Changed?.Invoke(); return n; }
             if (Content.Item(id) == null) return n;   // not a thing in this game: nothing goes in (it would show as a blank tile)
             int got = Inventory.Add(State.backpack, id, n);
-            if (got > 0) { TripGained(id, got); Gained?.Invoke(id, got); if (Content.IslandOf(id) != null && Content.IslandOf(id).Ingredient == id) SetFlag("found_" + id); }
+            if (got > 0) { TripGained(id, got); Gained?.Invoke(id, got); MarkFound(id); }
             if (got > 0 && Content.Item(id) != null && Content.Item(id).Kind == ItemKind.Weapon && State.equipped < 0) AutoEquip();
             return got;
         }
@@ -481,7 +493,8 @@ namespace LastTide.Core
             Tally("kill:" + enemy);
             if (enemy == "pirate" || enemy == "redjack") Tally("kill:raider");
             if (IsNight) Tally("nightkill");
-            foreach (var d in Enemies.All[enemy].Drops) Give(d.id, d.n);
+            // Red Jack falls once: his coat and cutlass wait for room rather than being lost.
+            foreach (var d in Enemies.All[enemy].Drops) if (enemy == "redjack" && !NeedsNoRoom(d.id)) GiveOrHold(d.id, d.n); else Give(d.id, d.n);
             IslandDrop();
             var rare = Enemies.All[enemy].Rare;
             if (rare != null && _rng.NextDouble() < 0.25) Give(rare.Value.id, rare.Value.n);
@@ -598,7 +611,7 @@ namespace LastTide.Core
         }
 
         /// <summary>Resting in the shelter heals quickly.</summary>
-        public void Rest(float dt) { State.health = Clamp(State.health + 6f * dt); }
+        public void Rest(float dt) { State.health = Clamp(State.health + 6f * RegenScale * dt); }
 
         /// <summary>Takes the flasks the rain catcher has collected.</summary>
         public int CollectRain()

@@ -15,7 +15,7 @@ namespace LastTide.Game
         {
             ("person", "Moving", "Touch the left side of the screen and drag to walk. Let go to stop. Pinch with two fingers on the open view to zoom: wide to see around you, close to see your castaway."),
             ("pin", "Green rings", "Walk into a green ring and let go of the stick: your castaway chops, mines, gathers, builds or drinks there by themselves. An amber ring means you need a tool or room in your backpack. The hand button walks you to the nearest ring; sailors' bags open a loot window (TAKE ALL)."),
-            ("heart", "Staying alive", "Health, food and water run down. Eat and drink from the backpack, cook at the campfire, rest in the shelter. Nights are dark and animals hunt farther: stay by the fire or sneak. If health hits zero you pass out and your backpack stays where you fell."),
+            ("heart", "Staying alive", "Health, food and water run down. Eat and drink from the backpack, cook at the campfire, rest in the shelter. Nights are dark and animals hunt farther: sneak past them, or stay near camp. If health hits zero you pass out and your backpack stays where you fell."),
             ("pack", "Backpack and crafting", "Pockets (the top row) stay with you when you pass out. CRAFT opens the blueprints: some things are made by hand, others at the campfire, workbench (wood into planks) or furnace. Stand at a station to cook, smelt and upgrade it."),
             ("build", "Building your base", "Story blueprints glow green: stand in their ring to build them. BUILD at camp lets you lay floors, walls, doors and windows on the grid, and add boxes, a bed, a furnace and more. Tap a piece in build mode to take it down."),
             ("map", "The map", "Take the raft on the beach (or the MAP button) to see the islands. SAIL there fast for energy, or PADDLE for free and wait. Energy refills over time. Some islands need a higher level."),
@@ -40,6 +40,7 @@ namespace LastTide.Game
             {
                 int k = i;
                 var b = UIKit.Button("Tab", _help, tabs[i], new Color(1, 1, 1, 0.1f), () => { _helpTab = k; RefreshHelp(); }, 34);
+                _helpTabs[i] = b.GetComponent<Image>();
                 ((RectTransform)b.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2((i - 1) * 380, -40), new Vector2(360, 84));
             }
             // Phones get the full width of their wide screen and a page that scrolls, so the type can be large.
@@ -50,10 +51,14 @@ namespace LastTide.Game
         public void OpenHelp(int tab = 0)
         {
             _helpOpen = true;
+            _helpShown = -1;
             _helpTab = tab;
             Sfx.Play("click");
             RefreshHelp();
         }
+
+        readonly Image[] _helpTabs = new Image[3];
+        int _helpShown = -1;
 
         void RefreshHelp()
         {
@@ -61,14 +66,17 @@ namespace LastTide.Game
             if (!_helpOpen) return;
             for (int i = 0; i < 3; i++)
             {
-                var tab = _help.GetChild(i + 1).GetComponent<Image>();
-                tab.color = i == _helpTab ? new Color(0.8f, 0.62f, 0.12f) : new Color(1, 1, 1, 0.1f);
+                _helpTabs[i].color = i == _helpTab ? new Color(0.8f, 0.62f, 0.12f) : new Color(1, 1, 1, 0.1f);
             }
+            if (!UIKit.Phone) _helpBody.sizeDelta = new Vector2(1600, _root.rect.height - 210);   // an iPad's canvas is a third taller
+            float at = _helpIn != null && _helpShown == _helpTab ? _helpIn.anchoredPosition.y : 0;   // a switch flipped keeps the page where it is
+            _helpShown = _helpTab;
             Clear(_helpBody);
             _helpIn = UIKit.Scroller(_helpBody); // pages that fit don't move; Settings with all its rows scrolls on an iPad too
             if (_helpTab == 0) HelpHowTo();
             else if (_helpTab == 1) HelpStory();
             else HelpSettings();
+            _helpIn.anchoredPosition = new Vector2(0, Mathf.Clamp(at, 0, Mathf.Max(0, _helpIn.sizeDelta.y - _helpBody.rect.height)));
         }
 
         void HelpHowTo()
@@ -120,13 +128,9 @@ namespace LastTide.Game
                 status.rectTransform.Fill(); status.rectTransform.offsetMax = new Vector2(-30, 0);
             }
             var replay = UIKit.Button("Replay", _helpIn, "REPLAY THE INTRO", new Color(0.25f, 0.45f, 0.45f), () => { _helpOpen = false; PlayScene(Story.SceneFor("hatchet")); }, 30);
-            if (UIKit.Phone)
-            {
-                // At the end of the scrolling page (the view masks anything below it).
-                ((RectTransform)replay.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -Story.Chapters.Count * step - 10), new Vector2(420, 80));
-                UIKit.ScrollHeight(_helpIn, Story.Chapters.Count * step + 110);
-            }
-            else ((RectTransform)replay.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, -40), new Vector2(420, 76));
+            // At the end of the scrolling page (the view masks anything below it).
+            ((RectTransform)replay.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -Story.Chapters.Count * step - 10), new Vector2(420, 80));
+            UIKit.ScrollHeight(_helpIn, Story.Chapters.Count * step + 110);
         }
 
         /// <summary>The game's web pages (GitHub Pages, branch gh-pages): privacy policy and support.</summary>
@@ -170,7 +174,7 @@ namespace LastTide.Game
                 if (PlayCloud.SignedIn) Setting(ref y, CloudLine(), "SAVE NOW", () =>
                 {
                     if (!CloudSave.Available) { Toast("Still reading your Google Play Games save. Try again in a moment"); return; }
-                    GameRoot.Instance.Save(); CloudSave.Push(s.State, true); Toast("Saved to Google Play Games"); RefreshHelp();
+                    SaveNow("Saving to Google Play Games...");
                 });
                 else Setting(ref y, "Back up your island with Google Play Games", "SIGN IN", () =>
                     PlayCloud.SignIn(ok => { if (ok) Telemetry.Record("Account.signedIn", ("Account.provider", "playGames")); else Toast("Couldn't sign in to Google Play Games"); if (_helpOpen) RefreshHelp(); }));
@@ -183,7 +187,7 @@ namespace LastTide.Game
                 Setting(ref y, CloudLine(), "SAVE NOW", () =>
                 {
                     if (!CloudSave.Available) { Toast("Sign in to iCloud in your iPhone's Settings to back up your island"); return; }
-                    GameRoot.Instance.Save(); CloudSave.Push(s.State, true); Toast("Saved to iCloud"); RefreshHelp();
+                    SaveNow("Saved to iCloud");
                 });
                 Setting(ref y, Lookout.SignedIn ? "Game Center: your boards and feats" : "Game Center: boards and feats (sign in)", "OPEN", Lookout.Open);
             }
@@ -196,9 +200,13 @@ namespace LastTide.Game
             if (Ads.ChoicesOwed) Setting(ref y, "Advert privacy choices", "OPEN", () => Ads.ReopenChoices(ok => { if (!ok) Toast("Couldn't open the choices just now. Try again in a moment."); }));
             Setting(ref y, "Help and support", "OPEN", () => Application.OpenURL(SupportUrl));
             Setting(ref y, "Send feedback or report a problem (" + FeedbackAddress + ")", "WRITE", WriteToUs);
-            Setting(ref y, "Start a new game (erases this one)", "START OVER", () => Confirm("Start over?", "Your island, camp and backpack will be gone for good. Purchases stay with your " + (OnAndroid ? "Google Play" : "Apple") + " account and can be restored.", "START OVER", () =>
+            Setting(ref y, "Start a new game (erases this one)", "START OVER", () => Confirm("Start over?", "Your island, camp and backpack will be gone for good. What you bought comes along: the backpack, Ultra, this season's premium and bought doubloons you haven't spent.", "START OVER", () =>
             {
-                SaveSystem.Delete();
+                // A new island that already holds what was paid for (it is saved, so the launch opens it instead of the old one).
+                var fresh = new Session(GameState.New());
+                fresh.CarryPurchases(s.State, true);
+                // Written over the old one, never deleted first: a full disk must not cost the player both.
+                if (!SaveSystem.Save(fresh.State)) { Toast("Couldn't save a new island just now. Free some space on your phone and try again"); return; }
                 CloudSave.StartOver();
                 GameRoot.Instance.Restart();
             }));
@@ -296,7 +304,7 @@ namespace LastTide.Game
                 OnAndroid
                 ? (GoogleSignIn.Active ? "This signs you out of Sign in with Google and erases" : AppleAccount.SignedIn ? "This signs you out of Sign in with Apple and erases" : "This erases") + " your island, camp and backpack on this device and in your Google Play Games save, and gives the game a new anonymous statistics id. "
                   + "Purchases stay with your Google Play account and come back with Restore purchases. This cannot be undone."
-                : "This signs you out of Sign in with Apple, unlinks your purchases and erases your island, camp and backpack on this device and in iCloud. "
+                : (GoogleSignIn.Active ? "This signs you out of Sign in with Google, unlinks your purchases and erases" : AppleAccount.SignedIn ? "This signs you out of Sign in with Apple, unlinks your purchases and erases" : "This erases") + " your island, camp and backpack on this device and in iCloud. "
                 + "Purchases come back with Restore purchases. This cannot be undone.\n<size=26>To remove the app from your Apple ID too: iPhone Settings > your name > Sign in with Apple.</size>",
                 "DELETE", () =>
                 {
@@ -329,6 +337,14 @@ namespace LastTide.Game
                     RateMemory(rateKept);
                     GameRoot.Instance.Restart();
                 }, null, "KEEP IT");
+        }
+
+        /// <summary>SAVE NOW: says "saved" only when something was.</summary>
+        void SaveNow(string done)
+        {
+            GameRoot.Instance.Save();
+            Toast(CloudSave.Push(G.Session.State, true) ? done : "Not saved to the cloud just now: try again in a few minutes");
+            RefreshHelp();
         }
 
         Button Setting(ref float y, string label, string button, System.Action act)

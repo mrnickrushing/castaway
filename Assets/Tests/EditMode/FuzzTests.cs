@@ -247,8 +247,9 @@ namespace LastTide.Tests
                     string tx = "tx" + r.Next(12);
                     int coins = g.State.coins;
                     if (r.Next(3) == 0) g.BeginPurchase(p.Id);
+                    int pays = p.Perk == "season" && g.SeasonPremium ? Session.SeasonPassCoins : p.Coins;   // a second pass pays doubloons
                     bool ok = g.GrantPurchase(p.Id, tx);
-                    Assert.AreEqual(ok ? coins + p.Coins : coins, g.State.coins, c);
+                    Assert.AreEqual(ok ? coins + pays : coins, g.State.coins, c);
                     t.PaysOnce(g, c, () => g.GrantPurchase(p.Id, tx));
                 }),
                 O("reconcile", 2, (t, g, r, c) =>

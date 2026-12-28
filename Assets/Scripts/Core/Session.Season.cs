@@ -48,6 +48,7 @@ namespace LastTide.Core
         /// or time zone that goes back across the boundary changes nothing: only a later season resets.</summary>
         void SeasonCheck()
         {
+            SettleEvents();
             int n = SeasonNumber;
             if (n <= State.seasonNo) return;
             if (State.seasonNo > 0) CarryOverSeason();
@@ -55,6 +56,38 @@ namespace LastTide.Core
             State.seasonPts = 0;
             State.seasonFree.Clear();
             State.seasonPrem.Clear();
+        }
+
+        /// <summary>Season points an event milestone pays on top of its reward.</summary>
+        const int MilestonePoints = 60;
+        int _eventsSettled = int.MinValue;
+
+        /// <summary>Events over for longer than the calendar shows: rewards reached but not taken are delivered rather than
+        /// lost, and their entries leave the save. Looked at once a day.</summary>
+        void SettleEvents()
+        {
+            int today = Today;
+            if (_eventsSettled == today) return;
+            _eventsSettled = today;
+            // By the last day seen before this one: a clock that jumped ahead by mistake settles nothing.
+            int seen = State.settleDay;
+            State.settleDay = today;
+            if (seen <= 0 || seen > today) return;
+            int n = 0;
+            foreach (var p in State.events.ToList())
+            {
+                int at = (p.key ?? "").IndexOf('@'), start;
+                var def = at < 0 ? null : Season.Events.FirstOrDefault(e => e.Id == p.key.Substring(0, at));
+                if (def != null && int.TryParse(p.key.Substring(at + 1), out start) && start + def.Days > seen - Season.CycleDays) continue;
+                State.events.Remove(p);
+                if (def == null) continue;
+                for (int i = p.claimed; i < def.Targets.Length && p.n >= def.Targets[i]; i++, n++)
+                {
+                    foreach (var r in def.Rewards[i]) Deliver(r);
+                    AddSeasonPoints(MilestonePoints);
+                }
+            }
+            if (n > 0) Toast?.Invoke(n + " event reward" + (n == 1 ? "" : "s") + " you hadn't taken " + (n == 1 ? "was" : "were") + " delivered");
         }
 
         /// <summary>The season that is ending left rewards reached but not taken (or the premium ones of a pass bought
@@ -75,7 +108,10 @@ namespace LastTide.Core
         void Deliver(ItemCount r)
         {
             if (r.n <= 0) return;
-            if (NeedsNoRoom(r.id)) Give(r.id, r.n); else GiveOrHold(r.id, r.n);
+            if (NeedsNoRoom(r.id)) { Give(r.id, r.n); return; }
+            // A whole season's rewards at once go home to the sea chest: in the backpack they refilled every slot as it was freed.
+            int stored = Built("chest") ? Inventory.Add(State.chest, r.id, r.n) : 0;
+            if (stored < r.n) GiveOrHold(r.id, r.n - stored);
         }
 
         public int SeasonPoints { get { SeasonCheck(); return State.seasonPts; } }
@@ -131,8 +167,9 @@ namespace LastTide.Core
             var r = premium ? Season.Premium[level] : Season.Free[level];
             if (!Fits(new[] { r })) { NoRoom(); return got; } // stays on the track until there's room
             (premium ? State.seasonPrem : State.seasonFree).Add(level);
+            bool twice = r.id.StartsWith("pet_") && OwnsPet(r.id.Substring(4));   // pays a chest instead (UnlockPet)
             Give(r.id, r.n);
-            got.Add(r);
+            got.Add(twice ? new ItemCount("gold_chest", 1) : r);
             Changed?.Invoke();
             return got;
         }
@@ -212,7 +249,7 @@ namespace LastTide.Core
                 if (!Fits(r.Def.Rewards[p.claimed])) { NoRoom(); break; }
                 foreach (var it in r.Def.Rewards[p.claimed]) { Give(it.id, it.n); got.Add(it); }
                 p.claimed++;
-                AddSeasonPoints(60);
+                AddSeasonPoints(MilestonePoints);
             }
             if (got.Count > 0) Changed?.Invoke();
             return got;
@@ -281,6 +318,13 @@ namespace LastTide.Core
         {
             var p = Season.Pet(id);
             if (p == null) return;
+            if (OwnsPet(id))
+            {
+                // The companions come round every season: a second one would be nothing at all.
+                Toast?.Invoke(p.Name + " is already with you: a gold chest instead");
+                GiveOrHold("gold_chest", 1);
+                return;
+            }
             SetFlag("pet_" + id);
             State.pet = id;
             Toast?.Invoke(p.Name + " joins you!");

@@ -43,6 +43,7 @@ namespace LastTide.Game
 
         public void OpenMap()
         {
+            _dismissed = null;   // whatever was closed while standing at it is left behind
             CloseAll();
             GameRoot.Instance.ShowMap(true);
             Sfx.Play("map");

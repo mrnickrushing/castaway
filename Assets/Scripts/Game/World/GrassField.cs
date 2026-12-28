@@ -62,6 +62,7 @@ namespace LastTide.Game
                 for (float cx = -reach; cx < reach; cx += Chunk)
                 {
                     list.Clear();
+                    float low = float.MaxValue, high = float.MinValue;
                     int tries = (int)(Chunk * Chunk * density);
                     for (int i = 0; i < tries && list.Count < 1000; i++)
                     {
@@ -72,10 +73,11 @@ namespace LastTide.Game
                         if (Vector3.Distance(new Vector3(x, 0, z), Island.Camp) < Island.CampRadius * 0.7f) continue;
                         var p = Island.Ground(x, z);
                         float s = 0.7f + (float)rng.NextDouble() * 0.6f;
+                        low = Mathf.Min(low, p.y); high = Mathf.Max(high, p.y);
                         list.Add(Matrix4x4.TRS(p + Vector3.down * 0.03f, Quaternion.Euler(0, (float)rng.NextDouble() * 360, 0), new Vector3(s, s * (0.8f + amount * 0.45f), s)));
                     }
                     if (list.Count == 0) continue;
-                    var b = new Bounds(new Vector3(cx + Chunk / 2, Island.Height(cx + Chunk / 2, cz + Chunk / 2), cz + Chunk / 2), new Vector3(Chunk + 2, 30, Chunk + 2));
+                    var b = new Bounds(new Vector3(cx + Chunk / 2, (low + high) / 2, cz + Chunk / 2), new Vector3(Chunk + 2, high - low + 2, Chunk + 2));   // no taller than its grass: tall boxes counted as in view from far off
                     g._cells.Add(new Cell { Bounds = b, M = list.ToArray() });
                 }
             return g;

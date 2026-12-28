@@ -38,6 +38,9 @@ namespace LastTide.Game
         public void OpenBlueprints()
         {
             _bpOpen = true;
+            // On what the guide is asking for: it says "tap CRAFT", and that must make the right thing.
+            var step = G.Session.CurrentQuest;
+            if (step != null && step.Craft != null && Content.Recipes.ContainsKey(step.Craft)) { _bpSel = step.Craft; _bpTab = 0; }
             if (_bpSel == null) _bpSel = "spear";
             _bpQty = 1;
             Sfx.Play("click");
@@ -51,10 +54,10 @@ namespace LastTide.Game
             var s = G.Session;
             // Five across, as large as the space beside the card (its 920 from the right) allows; the list scrolls.
             const int cols = 5;
-            float step = Mathf.Floor(Mathf.Min(236, (_root.rect.width - 920 - 60 - 30) / cols)), rowH = step + 46;
-            _bpGrid.anchoredPosition = new Vector2(60, -122);
+            float step = Mathf.Floor(Mathf.Min(236, (_root.rect.width - 920 - EdgeLeft - 30) / cols)), rowH = step + 46;
+            _bpGrid.anchoredPosition = new Vector2(EdgeLeft, -122);
             _bpGrid.sizeDelta = new Vector2(cols * step, _root.rect.height - 122 - 156);
-            _bpTabs.anchoredPosition = new Vector2(60, _bpTabs.anchoredPosition.y);
+            _bpTabs.anchoredPosition = new Vector2(EdgeLeft, _bpTabs.anchoredPosition.y);
             var was = _bpGrid.childCount > 0 ? (RectTransform)_bpGrid.GetChild(_bpGrid.childCount - 1) : null;
             float scrolled = was != null && _bpShown == _bpTab ? was.anchoredPosition.y : 0;
             _bpShown = _bpTab;

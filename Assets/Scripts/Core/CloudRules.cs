@@ -50,11 +50,20 @@ namespace LastTide.Core
     /// </summary>
     public static class CloudRules
     {
-        public static CloudStep Decide(bool haveLocal, CloudMeta cloud, string me, double seen, bool fresh = false, long seenSeq = 0)
+        /// <param name="known">exactly the cloud copies this device has taken, kept over or written (their meta as text), once
+        /// it keeps track of them: two devices playing offline both count on from the same number, so a bigger counter
+        /// alone doesn't mean having seen the other's save.</param>
+        public static CloudStep Decide(bool haveLocal, CloudMeta cloud, string me, double seen, bool fresh = false, long seenSeq = 0, params string[] known)
         {
             if (cloud == null) return CloudStep.Upload;
             if (!haveLocal) return CloudStep.Adopt;
             if (fresh) return CloudStep.Offer;
+            if (known != null && System.Array.Exists(known, k => !string.IsNullOrEmpty(k)))
+            {
+                if (System.Array.IndexOf(known, cloud.ToString()) >= 0) return CloudStep.Upload;
+                // This phone's own, but further along than anything it remembers writing: from before a reinstall.
+                return cloud.Device == me && cloud.Seq <= seenSeq + 1 ? CloudStep.Upload : CloudStep.Offer;
+            }
             if (cloud.Device == me) return CloudStep.Upload;
             // Upload counters, when both sides have them, don't care whose clock is right.
             if (cloud.Seq > 0 && seenSeq > 0) return cloud.Seq > seenSeq ? CloudStep.Offer : CloudStep.Upload;

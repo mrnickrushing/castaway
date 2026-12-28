@@ -62,7 +62,7 @@ namespace LastTide.Game
             var s = G.Session;
             // Remember where the reward track was scrolled to, so taking a reward doesn't jump it.
             var oldScroll = _seasonBody.GetComponentInChildren<ScrollRect>();
-            if (oldScroll != null) _trackScroll = oldScroll.horizontalNormalizedPosition;
+            if (oldScroll != null && _trackScroll >= 0) _trackScroll = oldScroll.horizontalNormalizedPosition;
             Clear(_seasonTabs);
             Clear(_seasonBody);
             var bar = UIKit.Card("Bar", _seasonTabs, Color.white); bar.rectTransform.Fill();
@@ -144,7 +144,7 @@ namespace LastTide.Game
 
             // The reward track.
             var track = UIKit.Card("Track", _seasonBody, Color.white).rectTransform;
-            track.anchorMin = new Vector2(0, 0); track.anchorMax = new Vector2(1, 1); track.offsetMin = new Vector2(0, 120); track.offsetMax = new Vector2(0, -320);
+            track.anchorMin = new Vector2(0, 0); track.anchorMax = new Vector2(1, 1); track.offsetMin = new Vector2(0, 156); track.offsetMax = new Vector2(0, -320);
             var view = UIKit.Rect("View", track); view.Fill(16);
             view.gameObject.AddComponent<RectMask2D>();
             var content = UIKit.Rect("Content", view);
@@ -296,12 +296,15 @@ namespace LastTide.Game
             }
 
             // Right: seven days, the event runs as bars across them.
+            // The week from yesterday; the list on the left also reaches back for rewards still to take.
+            int week = today - 1;
+            var shown = runs.FindAll(r => r.End > week && r.Start < week + 7);
             float colW;
             var grid = UIKit.Rect("Grid", cal); grid.Fill(10);
             colW = 1f / 7;
             for (int i = 0; i < 7; i++)
             {
-                int d = from + i;
+                int d = week + i;
                 var colR = UIKit.Img("Col", grid, null, i % 2 == 0 ? new Color(1, 1, 1, 0.03f) : new Color(0, 0, 0, 0.03f)).rectTransform;
                 colR.anchorMin = new Vector2(i * colW, 0); colR.anchorMax = new Vector2((i + 1) * colW, 1); colR.offsetMin = colR.offsetMax = Vector2.zero;
                 var sep = UIKit.Img("Sep", colR, null, new Color(0, 0, 0, 0.18f)).rectTransform; sep.anchorMin = new Vector2(1, 0); sep.anchorMax = new Vector2(1, 1); sep.sizeDelta = new Vector2(3, 0); sep.anchoredPosition = Vector2.zero;
@@ -311,12 +314,12 @@ namespace LastTide.Game
             }
             var rows = UIKit.Rect("Rows", grid);
             rows.anchorMin = Vector2.zero; rows.anchorMax = Vector2.one; rows.offsetMin = Vector2.zero; rows.offsetMax = new Vector2(0, -96);
-            float rowH = Mathf.Min(120, 760f / Mathf.Max(1, runs.Count));
+            float rowH = Mathf.Min(120, 760f / Mathf.Max(1, shown.Count));
             float ry = 0;
-            foreach (var r in runs)
+            foreach (var r in shown)
             {
                 var run = r;
-                int a = Math.Max(r.Start, from) - from, e = Math.Min(r.End, to) - from;
+                int a = Math.Max(r.Start - week, 0), e = Math.Min(r.End - week, 7);
                 var bar = UIKit.Button("Run", rows, null, r.End <= today ? new Color(0.3f, 0.35f, 0.35f) : Teal, () => { _eventShown = run.Key; RefreshSeason(); });
                 var rt = (RectTransform)bar.transform;
                 rt.anchorMin = new Vector2(a * colW, 1); rt.anchorMax = new Vector2(e * colW, 1); rt.pivot = new Vector2(0, 1);
@@ -325,7 +328,7 @@ namespace LastTide.Game
                 pic.rectTransform.anchorMin = Vector2.zero; pic.rectTransform.anchorMax = new Vector2(0, 1); pic.rectTransform.pivot = new Vector2(0, 0.5f);
                 pic.rectTransform.sizeDelta = new Vector2(Mathf.Min(420, (e - a) * 1600f / 7), 0); pic.rectTransform.anchoredPosition = Vector2.zero; pic.raycastTarget = false;
                 var top = UIKit.Img("Top", rt, null, new Color(0.3f, 0.85f, 0.8f)).rectTransform; top.anchorMin = new Vector2(0, 1); top.anchorMax = Vector2.one; top.pivot = new Vector2(0.5f, 1); top.sizeDelta = new Vector2(0, 5); top.anchoredPosition = Vector2.zero;
-                var t = UIKit.Outlined(UIKit.Label("T", rt, r.Def.Name.ToUpper() + "\n" + Md(r.Start) + " - " + Md(r.End - 1), Mathf.RoundToInt(Mathf.Min(30, rowH * 0.3f)), Color.white, TextAnchor.MiddleLeft, false), 1.4f);
+                var t = UIKit.Outlined(UIKit.Label("T", rt, r.Def.Name.ToUpper() + (e - a > 1 ? "\n" + Md(r.Start) + " - " + Md(r.End - 1) : ""), Mathf.RoundToInt(Mathf.Min(30, rowH * 0.3f)), Color.white, TextAnchor.MiddleLeft, false), 1.4f);
                 t.rectTransform.Fill(); t.rectTransform.offsetMin = new Vector2(Mathf.Min(140, (e - a) * 40), 0);
                 var arrow = UIKit.Label(">", rt, ">", 40, Color.white, TextAnchor.MiddleRight, false); arrow.rectTransform.Fill(); arrow.rectTransform.offsetMax = new Vector2(-16, 0);
                 if (s.EventWaiting(r) > 0) { var n = Badge(rt); n.text = "!"; }

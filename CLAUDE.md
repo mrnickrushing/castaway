@@ -332,3 +332,16 @@ several minutes to free up. Only send TestFlight builds when asked.
   on pause → `Plugins/iOS/LastTideShorewatch.swift` writes it to the app group `group.com.rushingtech.lasttide` → the widget
   `Editor/TidesWidget~/TidesWidget.swift` (the `~` keeps Unity from compiling it) reads it. `Editor/IosCapabilities.AddWidget`
   adds the target (`com.rushingtech.lasttide.tides`) at export. Keep ShoreReport's field names and the Swift `Shore` in step.
+
+## Rules the December 2026 bug hunt left behind (`BugHuntTests` holds them)
+
+- **Payments** (`Session.Store`): every BUY has its own marker with the ids already on the store's list (`IStore.Known`), so a payment is found whatever the
+  phone's clock says; `State.paid` notes each delivery. An island that replaces another takes what was paid for along (`CarryPurchases`: cloud save, KEEP THIS
+  ONE, START OVER). A second Season Pass is refused, and pays doubloons if it arrives anyway.
+- **Clocks**: any new saved real time or day number must be added to `RepairClock` (`Session.World`), or it stands still when a wrong clock is set right.
+- **Cloud** (`CloudSave.KnownCopies`): only a copy this device took, kept over or wrote may be written over; a bigger counter alone proves nothing.
+- **Panels** are rebuilt on `_dirty`, but never under a finger that is pressing a button (`Hud.TrackFingers`); never destroy a button between press and release.
+- **Cards must fit**: the phone canvas is 1080 high. A blocking card scales itself (`Hud.Trip` `fit`), or its only button can end up off the screen.
+- `UpdateStory` waits for the radio and for cards; toasts and speech wait for scenes. The hand button stops as soon as its ring is the one stood in: obstacles keep
+  the castaway away from most centres. Doorways leave 1.6 m free.
+- The water needs the depth texture copied after the opaques (`LastTideRenderer`, `m_CopyDepthMode: 0`), or the sea turns solid when a slow phone drops its AO.

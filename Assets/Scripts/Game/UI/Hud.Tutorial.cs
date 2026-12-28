@@ -207,6 +207,7 @@ namespace LastTide.Game
                     dim = 0.5f;
                     break;
                 case Tut.Guide:
+                    _questFolded = false;   // it points at the card
                     targets = new[] { _questCard };
                     say = "One thing at a time. What I need next is always written <color=#FFD15C>here</color>, and the arrow leads the way.";
                     next = true; hand = false;
@@ -225,14 +226,19 @@ namespace LastTide.Game
                     break;
                 case Tut.Meters:
                     targets = new[] { _healthText.rectTransform, (RectTransform)_healthFill.transform.parent, (RectTransform)_foodFill.transform.parent, (RectTransform)_waterFill.transform.parent };
-                    say = "Health, food and water. Keep them up: eat and drink from the <color=#FFD15C>BAG</color>, and rest by the fire to heal.";
+                    say = "Health, food and water. Keep them up: eat and drink from the <color=#FFD15C>BAG</color>, and rest in a shelter to heal.";
                     next = true; hand = false;
                     break;
                 case Tut.Craft:
                 {
                     var craft = _bpOpen ? _bpCard.Find("Craft") as RectTransform : null;
                     bool making = s.State.jobs.Any(j => j.recipe == "spear");
-                    if (_bpOpen && craft != null && !making)
+                    if (_bpOpen && _bpSel != "spear" && !making)
+                    {
+                        say = "First the <color=#FFD15C>Wooden Spear</color>: pick it from the list.";
+                        hand = false; dim = 0f;
+                    }
+                    else if (_bpOpen && craft != null && !making && s.CraftBlocked("spear", 1) == null)
                     {
                         targets = new[] { craft };
                         say = "The spear's blueprint. If I have what it takes, tap <color=#FFD15C>CRAFT</color>.";

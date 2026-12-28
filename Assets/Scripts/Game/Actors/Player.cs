@@ -24,6 +24,7 @@ namespace LastTide.Game
 #endif
         bool _attackPressed;
         Spot _walkTo;
+        float _walkStuck;
         Enemy _locked;
         public float Cooldown01 { get { return Mathf.Clamp01(_cooldown / AttackEvery); } }
         public Enemy Locked { get { return _locked != null && _locked.Alive ? _locked : null; } }
@@ -37,11 +38,18 @@ namespace LastTide.Game
             Spot best = null; float bd = 12f;
             foreach (var sp in Spot.All)
             {
-                if (!sp.Active || sp.Blocked) continue;
+                if (!sp.Active || sp.Blocked || !sp.Reachable) continue;
+                if (sp == Current && !Working)
+                {
+                    // Standing in it with nothing happening: a panel that was closed opens again, else the next ring is meant.
+                    if (Hud.Instance != null && Hud.Instance.Reopen()) return;
+                    continue;
+                }
                 float d = Vector3.Distance(sp.Pos, transform.position);
                 if (d < bd) { bd = d; best = sp; }
             }
             _walkTo = best;
+            _walkStuck = 0;
             if (best == null && Hud.Instance != null) Hud.Instance.Toast("Nothing to do nearby");
         }
 
@@ -77,6 +85,7 @@ namespace LastTide.Game
 
         public void Place(Vector3 p, float facing)
         {
+            _walkTo = null;
             transform.position = Island.Ground(p);
             transform.rotation = Quaternion.Euler(0, facing, 0);
         }
@@ -96,14 +105,20 @@ namespace LastTide.Game
             // A card over the world (story, tutorial NEXT, the trip card, passing out) holds the castaway still: no
             // walking, no work in a ring and no swings at enemies, which are frozen meanwhile.
             bool frozen = Hud.Instance != null && Hud.Instance.Blocking;
-            if (frozen) input = Vector2.zero;
+            if (frozen) { input = Vector2.zero; _walkTo = null; }
+            bool building = Hud.Instance != null && Hud.Instance.Building;   // placing pieces: rings around him don't open their panels under the build bar
+            if (building) _walkTo = null;
 
             // The hand button walks to its target until the stick takes over.
             if (input.sqrMagnitude > 0.01f) _walkTo = null;
             if (_walkTo != null)
             {
                 var to = _walkTo.Pos - transform.position; to.y = 0;
-                if (!_walkTo.Active || to.magnitude < _walkTo.Radius * 0.6f) _walkTo = null;
+                // There as soon as its ring is the one being stood in: a crate, a boulder or a campfire keeps the castaway
+                // further out than the middle of its ring, and he used to push against it for ever without starting work.
+                bool there = to.magnitude < _walkTo.Radius * 0.6f || (Current == _walkTo && to.magnitude < _walkTo.Radius - 0.15f);
+                _walkStuck = Velocity.sqrMagnitude < 0.25f ? _walkStuck + dt : 0;
+                if (!_walkTo.Active || there || _walkStuck > 1f) _walkTo = null;
                 else { var n = to.normalized; input = new Vector2(n.x, n.z); }
             }
             // Move: camera-relative (the camera looks north).
@@ -119,7 +134,7 @@ namespace LastTide.Game
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(want), dt * 14);
             }
             else Velocity = Vector3.zero;
-            pos.y = Island.Ground(pos).y;
+            pos.y = CampGrid.StandAt(pos);
             transform.position = pos;
             s.State.px = pos.x; s.State.pz = pos.z; s.State.facing = transform.eulerAngles.y;
             // Animate by how fast the castaway really moves: pushing into a wall or a cliff shouldn't run on the spot.
@@ -164,7 +179,7 @@ namespace LastTide.Game
             }
             _act = Act.None;
             Working = false;
-            if (Current != null && mag < 0.08f && _target == null && !frozen)
+            if (Current != null && mag < 0.08f && _target == null && !frozen && !building)
             {
                 _act = Current.Work(this, dt);
                 Working = _act != Act.None;
@@ -184,7 +199,6 @@ namespace LastTide.Game
             _rig.Pose(_walk, _move, _act, _actPhase, _swing);
 
             if (_hurt > 0) _hurt -= dt;
-            Sfx.Ambience(pos);
         }
 
         void Face(Vector3 target, float dt)
@@ -197,7 +211,7 @@ namespace LastTide.Game
         /// <summary>Steps along the ground, sliding along water's edge, cliffs and obstacles.</summary>
         static float Flat(Vector3 v) { v.y = 0; return v.magnitude; }
 
-        static Vector3 Move(Vector3 pos, Vector3 step)
+        internal static Vector3 Move(Vector3 pos, Vector3 step, float body = BodyRadius)
         {
             var next = pos + step;
             if (!Island.CanStep(next.x, next.z))
@@ -208,7 +222,7 @@ namespace LastTide.Game
                 else if (Island.CanStep(nz.x, nz.z)) next = nz;
                 else next = pos;
             }
-            next = Obstacles.Resolve(next, BodyRadius);
+            next = Obstacles.Resolve(next, body);
             if (!Island.CanStep(next.x, next.z)) next = pos;
             return next;
         }

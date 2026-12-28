@@ -239,12 +239,13 @@ namespace LastTide.Game
         float _calmFor;
 
         /// <summary>Nothing open, no card, no foe near: a moment the player can take a reward card.</summary>
-        bool Calm
+        public bool Calm
         {
             get
             {
                 if (Blocking || _confirm != null || _nameDlg != null || _helpOpen || _shopOpen || _offersOpen || _radioOpen
-                    || _pathOpen || _journalOpen || _seasonOpen || _bpOpen || InvOpen || _building || MapOpen || _tutShown != Tut.Done) return false;
+                    || _pathOpen || _journalOpen || _seasonOpen || _bpOpen || InvOpen || _building || MapOpen || TutStep != Tut.Done
+                    || (CameraRig.Instance != null && CameraRig.Instance.OnVista)) return false;
                 var p = Player.Instance;
                 return p != null && Enemy.Nearest(p.transform.position, 14f) == null;
             }
@@ -254,7 +255,7 @@ namespace LastTide.Game
         /// by itself after two calm seconds. The pill stays for anything left while it's busy.</summary>
         void AutoLevelUp()
         {
-            if (G.Session.LevelRewardsWaiting == 0 || !Calm) { _calmFor = 0; return; }
+            if (!G.Session.LevelRewardFits || !Calm) { _calmFor = 0; return; }
             _calmFor += Time.unscaledDeltaTime;
             if (_calmFor > 2f) { _calmFor = 0; ClaimLevelUp(); }
         }
@@ -355,9 +356,9 @@ namespace LastTide.Game
                 _questBack.color = Color.Lerp(new Color(0.08f, 0.1f, 0.1f, 0.85f), new Color(0.2f, 0.55f, 0.18f, 0.95f), t);
                 _questTitle.text = t > 0.3f ? "Done!" : ChapterTitle();
                 float pop = t > 0.78f ? (1 - t) / 0.22f : 0;   // a quick swell as the step completes
-                _questCard.localScale = Vector3.one * (1 + 0.07f * Mathf.Sin(pop * Mathf.PI));
+                _questCard.localScale = Vector3.one * _hudK * (1 + 0.07f * Mathf.Sin(pop * Mathf.PI));
             }
-            else { _questBack.color = QuestBlue; _questTitle.text = ChapterTitle(); _questCard.localScale = Vector3.one; }
+            else { _questBack.color = QuestBlue; _questTitle.text = ChapterTitle(); _questCard.localScale = Vector3.one * _hudK; }
             _levelUp.gameObject.SetActive(s.LevelRewardsWaiting > 0 && !MapOpen);
             _levelUpText.text = s.LevelRewardsWaiting > 1 ? "LEVEL UP!  x" + s.LevelRewardsWaiting : "LEVEL UP!";  // one tap takes them all
             if (_levelUp.gameObject.activeSelf) _levelUp.GetChild(1).localScale = Vector3.one * (1 + 0.08f * Mathf.Sin(Time.time * 6));
@@ -503,6 +504,7 @@ namespace LastTide.Game
         void Update()
         {
             var s = G.Session;
+            TrackFingers();
             UpdateBack();
             UpdateJoystick();
             SetMeter(_healthFill, _healthText, s.State.health);
@@ -521,7 +523,7 @@ namespace LastTide.Game
             UpdateBuild();
             UpdateActions();
             UpdateMinimap();
-            if (_offersOpen && Time.frameCount % 30 == 0) RefreshOffers();
+            if (_offersOpen && Time.frameCount % 30 == 0 && !FingerDown) RefreshOffers();
             _worldLayer.gameObject.SetActive(!MapOpen);
             UpdateWorldLabels();
             UpdateCombat();
@@ -533,7 +535,8 @@ namespace LastTide.Game
             // Rebuild the panels when something changed, and tick a craft's progress bar while it runs.
             _refresh -= Time.deltaTime;
             bool crafting = _station != null && s.Job(_station) != null;
-            if (_dirty || (crafting && _refresh <= 0))
+            // Not under a finger: a button rebuilt between press and release never clicks, and a list being dragged jumps.
+            if ((_dirty || (crafting && _refresh <= 0)) && !(FingerDown && PanelOpen && !(InvOpen && _station != "radio" && !_inv.gameObject.activeSelf)))
             {
                 _dirty = false;
                 _refresh = 0.2f;
@@ -550,6 +553,38 @@ namespace LastTide.Game
                 if (MapOpen) RefreshLocationPanel();
             }
         }
+
+        // Fingers that came down on a button or a panel. The thumb resting on the stick, a palm on an iPad and a map being
+        // dragged are not among them: they must not hold the panels still.
+        readonly HashSet<int> _pressing = new HashSet<int>();
+        bool _pressed;
+        bool FingerDown { get { return _pressed; } }
+
+        void TrackFingers()
+        {
+            if (Input.touchCount == 0)
+            {
+                _pressing.Clear();
+                _pressed = Input.GetMouseButton(0) || Input.GetMouseButtonUp(0);
+                return;
+            }
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                var t = Input.GetTouch(i);
+                if (t.phase == TouchPhase.Began && OverUI(t.fingerId)) _pressing.Add(t.fingerId);
+            }
+            _pressed = _pressing.Count > 0;      // the frame a finger lifts still counts: its click was just handled
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                var t = Input.GetTouch(i);
+                if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) _pressing.Remove(t.fingerId);
+            }
+        }
+
+        bool PanelOpen { get { return InvOpen || _bpOpen || _shopOpen || _offersOpen || _pathOpen || _journalOpen || _seasonOpen || _helpOpen || _radioOpen || _building || MapOpen; } }
+
+        /// <summary>Where a full-screen panel's contents may start on the left: clear of the notch or the Dynamic Island.</summary>
+        float EdgeLeft { get { return Mathf.Max(60, Screen.safeArea.x * Scale + 14); } }
 
         /// <summary>Canvas position (in the safe-area rect) of a world point; z &lt; 0 when behind the camera.</summary>
         public Vector3 ToCanvas(Vector3 world)
@@ -747,9 +782,10 @@ namespace LastTide.Game
         public void Toast(string msg)
         {
             _toast.text = msg;
-            _toastT = 2.2f;
+            _toastT = Mathf.Clamp(msg.Length * 0.05f, 2.2f, 5f);   // long lines need longer to read
             float w = Mathf.Min(_toast.preferredWidth, 1000) + 70;
             _toastBack.rectTransform.sizeDelta = new Vector2(w, 84);
+            _toastBack.rectTransform.sizeDelta = new Vector2(w, Mathf.Max(84, FitHeight(_toast, w - 30, 0) + 20));
             _toastBack.transform.SetAsLastSibling();
         }
 
@@ -757,12 +793,14 @@ namespace LastTide.Game
 
         void PassOut()
         {
+            G.Session.State.placed = false;   // closed before waking up: the game opens on the beach, not where they fell
             _passOut = 3.2f;
             _passText.text = "You passed out...\n<size=34>" + (G.Session.LastFallLeftBag
                 ? "Your backpack lies where you fell. Your pockets came with you."
                 : "Everything you carried was in your pockets: nothing was left behind.") + "</size>";
             _passText.supportRichText = true;
             CloseAll();
+            if (_building) ExitBuild();
             DismissConfirm();  // a question asked a moment ago no longer applies
             _black.transform.SetAsLastSibling();                                       // over every panel and card
         }
@@ -770,9 +808,12 @@ namespace LastTide.Game
         void UpdateOverlays()
         {
             UpdateItemTip();
-            _toastT -= Time.deltaTime;
-            _toast.color = new Color(1, 1, 1, Mathf.Clamp01(_toastT * 2));
-            _toastBack.color = new Color(0.05f, 0.06f, 0.06f, 0.82f * Mathf.Clamp01(_toastT * 2));
+            // Words over a story scene or a movie would sit on top of its own: they wait for the end of it.
+            bool scene = StoryPlaying || Cinema.Playing;
+            if (!scene) _toastT -= Time.deltaTime;
+            float told = scene ? 0 : Mathf.Clamp01(_toastT * 2);
+            _toast.color = new Color(1, 1, 1, told);
+            _toastBack.color = new Color(0.05f, 0.06f, 0.06f, 0.82f * told);
             _flashT -= Time.deltaTime;
             float low = G.Session.State.health < 25 ? 0.12f + 0.08f * Mathf.Sin(Time.time * 5) : 0;
             _flash.color = MapOpen ? Color.clear : new Color(0.75f, 0, 0, Mathf.Max(Mathf.Clamp01(_flashT) * 0.9f, low));

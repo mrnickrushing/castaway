@@ -65,6 +65,7 @@ namespace LastTide.Game
         {
             var pl = Player.Instance;
             if (pl == null) return;
+            if (Hud.Instance != null && Hud.Instance.Blocking) return;   // a card holds the world still: its enemies can't fight back
             float dt = Time.deltaTime;
             var me = transform.position;
             // A fight: anything hostile close to the castaway.
@@ -93,7 +94,7 @@ namespace LastTide.Game
                 goal = pl.transform.position - pl.transform.forward * 1.8f + pl.transform.right * 1.1f;
                 float d = Vector3.Distance(goal, me);
                 speed = d > 6 ? Player.Speed * 1.25f : d > 1.2f ? Player.Speed * 0.85f : 0;
-                if (d > 25) { Place(goal); me = transform.position; }
+                if (d > 25) { Place(Island.CanStep(goal.x, goal.z) ? goal : pl.transform.position); me = transform.position; }
                 _bark -= dt;
                 if (_bark <= 0) { _bark = Random.Range(20f, 40f); if (Random.value < 0.5f) Sfx.Play("bark", me, 0.5f); }
             }
@@ -101,11 +102,11 @@ namespace LastTide.Game
             if (speed > 0 && dir.sqrMagnitude > 0.04f)
             {
                 var step = dir.normalized * Mathf.Min(speed * dt, dir.magnitude);
-                var next = me + step;
-                if (Island.Walkable(next.x, next.z)) me = Obstacles.Resolve(next, 0.3f);
+                me = Player.Move(me, step, 0.3f);
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), dt * 10);
             }
-            transform.position = Island.Ground(me);
+            me.y = CampGrid.StandAt(me);
+            transform.position = me;
             if (_art != null)
             {
                 if (speed > Player.Speed) _art.Loop("Gallop", 1.2f);

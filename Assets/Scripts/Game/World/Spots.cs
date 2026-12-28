@@ -32,6 +32,26 @@ namespace LastTide.Game
         public abstract string Kind { get; }
         public virtual float Fill { get { return 0; } }
 
+        bool? _reachable;
+        /// <summary>There is ground to stand on inside the ring (a few rocks and palms stand on slopes too steep to climb: the
+        /// guide and the hand button leave those alone).</summary>
+        public bool Reachable
+        {
+            get
+            {
+                if (_reachable == null)
+                {
+                    _reachable = Island.CanStep(Pos.x, Pos.z);
+                    for (int i = 0; i < 12 && _reachable == false; i++)
+                    {
+                        float a = i * Mathf.PI / 6;
+                        _reachable = Island.CanStep(Pos.x + Mathf.Cos(a) * Radius * 0.8f, Pos.z + Mathf.Sin(a) * Radius * 0.8f);
+                    }
+                }
+                return _reachable.Value;
+            }
+        }
+
         protected virtual void OnEnable() { All.Add(this); }
         protected virtual void OnDisable() { All.Remove(this); }
 
@@ -73,7 +93,8 @@ namespace LastTide.Game
         public float Footprint { get; private set; }
         GameObject _model, _stump;
         float _timer, _shake, _fall;
-        bool _standing = true;
+        bool _standing = true, _first = true;   // felled before this island was built: no crash, no falling
+        float _obstacle;
         Vector3 _baseScale;
 
         public override string Kind { get { return NodeKind; } }
@@ -85,7 +106,7 @@ namespace LastTide.Game
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
             var s = go.AddComponent<NodeSpot>();
-            s.Key = key; s.NodeKind = kind;
+            s.Key = key; s.NodeKind = kind; s._obstacle = obstacle;
             var art = ArtFor(kind, go.transform, key);
             s._model = art ?? model.ToObject("Model", go.transform);
             s._baseScale = s._model.transform.localScale;
@@ -259,12 +280,13 @@ namespace LastTide.Game
 
         void Refresh()
         {
-            bool standing = G.Session.Standing(Key, NodeKind);
+            bool standing = G.Session.Standing(Key, NodeKind), first = _first;
+            _first = false;
             if (standing == _standing) return;
             _standing = standing;
             if (!standing)
             {
-                if (NodeKind == "palm") { _fall = 0.001f; Sfx.Play("treefall", Pos); }
+                if (NodeKind == "palm" && !first) { _fall = 0.001f; Sfx.Play("treefall", Pos); }
                 else _model.SetActive(false);
                 Obstacles.Remove(this);
                 if (_stump != null) _stump.SetActive(true);
@@ -275,14 +297,14 @@ namespace LastTide.Game
                 _model.transform.localRotation = Quaternion.identity;
                 _model.transform.localScale = _baseScale;
                 if (_stump != null) _stump.SetActive(false);
-                if (NodeKind == "palm" || NodeKind == "boulder") Obstacles.Add(Pos, NodeKind == "palm" ? 0.45f : 1.1f, this);
+                if (_obstacle > 0) Obstacles.Add(Pos, _obstacle, this);
             }
         }
 
         float _check;
         void Update()
         {
-            if ((_check -= Time.deltaTime) <= 0) { _check = 1f; Refresh(); }
+            if ((_check -= Time.deltaTime) <= 0) { _check = _first ? 0.3f + Random.value : 1f; Refresh(); }   // spread out: all 278 on one frame was a hitch
             if (_shake > 0)
             {
                 _shake -= Time.deltaTime;
@@ -556,7 +578,10 @@ namespace LastTide.Game
         {
             get
             {
-                int k = 0;
+                // The newest six when there are more: the one just dropped must be there to walk back to.
+                int here = 0, k;
+                foreach (var b in G.Session.State.lostBags) if ((b.location ?? LastTide.Core.World.HomeId) == G.Session.State.location) here++;
+                k = -Mathf.Max(0, here - Max);
                 foreach (var b in G.Session.State.lostBags)
                     if ((b.location ?? LastTide.Core.World.HomeId) == G.Session.State.location && k++ == _nth) return b;
                 return null;

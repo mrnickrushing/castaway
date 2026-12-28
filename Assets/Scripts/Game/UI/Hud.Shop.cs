@@ -33,6 +33,7 @@ namespace LastTide.Game
         public void OpenShop()
         {
             _shopOpen = true;
+            _dirty = true;   // hides the panel it was opened from
             _offersOpen = false;
             Sfx.Play("click");
             Telemetry.Record("Shop.opened");
@@ -89,7 +90,7 @@ namespace LastTide.Game
                 var blurb = UIKit.Label("Blurb", card, p.Blurb, 24, new Color(1, 1, 1, 0.75f), TextAnchor.UpperCenter, false);
                 blurb.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -picH - 60), new Vector2(cw - 28, 74));
                 blurb.resizeTextForBestFit = true; blurb.resizeTextMinSize = 18; blurb.resizeTextMaxSize = 28; blurb.verticalOverflow = VerticalWrapMode.Truncate;
-                bool owned = !p.Consumable && s.Owns(p.Id);
+                bool owned = (!p.Consumable && s.Owns(p.Id)) || (p.Perk == "season" && s.SeasonPremium);
                 string id = p.Id;
                 var buy = UIKit.Button("Buy", card, owned ? "OWNED" : Store.PriceOf(p.Id), owned ? new Color(0.3f, 0.3f, 0.3f) : new Color(0.8f, 0.62f, 0.12f), () =>
                 {

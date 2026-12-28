@@ -54,6 +54,7 @@ namespace LastTide.Game
             if (!_journalOpen) return;
             var s = G.Session;
             Clear(_journalBody);
+            _journalBody.offsetMin = new Vector2(Mathf.Max(90, EdgeLeft + 10), 30);
             FitWidth(_journalBody, 1700);
             var gold = new Color(0.8f, 0.62f, 0.12f); var dim = new Color(1, 1, 1, 0.55f);
 
@@ -111,8 +112,8 @@ namespace LastTide.Game
                     var f = Tides.Feats[k]; bool earned = f.Earned(s), claimed = s.FeatClaimed(f);
                     var row = UIKit.Card("Feat", _journalBody, Color.white).rectTransform;
                     row.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2((k / 7) * 860, top - (k % 7) * 98), new Vector2(840, 88));
-                    var name = UIKit.Label("Name", row, f.Name, 30, earned ? Color.white : dim, TextAnchor.MiddleLeft, false);
-                    name.rectTransform.Fill(); name.rectTransform.offsetMin = new Vector2(24, 0); name.rectTransform.offsetMax = new Vector2(-300, 0);
+                    var name = UIKit.Label("Name", row, f.Name + "\n<size=28><color=#FFFFFFB0>" + f.How + "</color></size>", 30, earned ? Color.white : dim, TextAnchor.MiddleLeft, false);
+                    name.supportRichText = true; name.rectTransform.Fill(); name.rectTransform.offsetMin = new Vector2(24, 0); name.rectTransform.offsetMax = new Vector2(-300, 0);
                     if (earned && !claimed)
                     {
                         var feat = f;
@@ -145,7 +146,7 @@ namespace LastTide.Game
             var s = G.Session;
             if (!s.Settled || LoadingScreen.Active || StoryPlaying) return;
             var sky = s.Sky;
-            if (!_skyKnown) { _skyKnown = true; _skyTold = sky; if (sky != Sky.Fair) Toast(Session.SkySays(sky)); if (s.Tide != null) Toast(s.Tide.Name + " this week: see the journal"); return; }
+            if (!_skyKnown) { _skyKnown = true; _skyTold = sky; var week = s.Tide != null ? s.Tide.Name + " this week: see the journal" : null; if (sky != Sky.Fair) Toast(week != null ? Session.SkySays(sky) + ".  " + week : Session.SkySays(sky)); else if (week != null) Toast(week); return; }
             if (sky != _skyTold) { _skyTold = sky; Toast(Session.SkySays(sky)); }
         }
     }

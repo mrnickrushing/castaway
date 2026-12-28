@@ -34,6 +34,7 @@ namespace LastTide.Game
         public void OpenOffers()
         {
             _offersOpen = true;
+            _dirty = true;   // hides the panel it was opened from
             Sfx.Play("click");
             RefreshOffers();
         }
@@ -70,7 +71,8 @@ namespace LastTide.Game
             var name = UIKit.Label("Name", _offerInfo, o.Name.ToUpper(), 52, new Color(0.92f, 0.92f, 0.88f), TextAnchor.UpperCenter);
             name.rectTransform.Fill(); name.rectTransform.offsetMax = new Vector2(0, -40);
             var blurb = UIKit.Label("Blurb", _offerInfo, o.Blurb, 32, new Color(1, 1, 1, 0.85f), TextAnchor.UpperCenter, false);
-            blurb.rectTransform.Fill(); blurb.rectTransform.offsetMax = new Vector2(-30, -112); blurb.rectTransform.offsetMin = new Vector2(30, 0);
+            blurb.rectTransform.anchorMin = new Vector2(0, 1); blurb.rectTransform.anchorMax = Vector2.one;   // a fixed strip: two lines on a phone stop short of the rewards
+            blurb.rectTransform.offsetMax = new Vector2(-30, -108); blurb.rectTransform.offsetMin = new Vector2(30, -196); blurb.verticalOverflow = VerticalWrapMode.Truncate;
             var rw = UIKit.Label("Rewards", _offerInfo, "Rewards:", 38, new Color(1, 1, 1, 0.85f), TextAnchor.UpperCenter, false);
             rw.rectTransform.Fill(); rw.rectTransform.offsetMax = new Vector2(0, -200);
             int n = o.Items.Length + (o.Energy > 0 ? 1 : 0);

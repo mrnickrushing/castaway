@@ -52,7 +52,7 @@ namespace LastTide.Game
             if (Instance == null) return;
             // The server erases this install's events as well. Delete account has just wiped PlayerPrefs, so the id to
             // erase is the one still in memory; it is written back under EraseKey until the server has answered.
-            PlayerPrefs.SetString(EraseKey, Instance._user);
+            EraseOwed = string.IsNullOrEmpty(_eraseOwed) ? Instance._user : _eraseOwed + "\n" + Instance._user;   // with any deletion still unanswered
             Courier.StartCoroutine(EraseOnServer());
             Instance._queue.Clear();
             PlayerPrefs.DeleteKey(QueueKey);
@@ -179,15 +179,27 @@ namespace LastTide.Game
             }
         }
 
+        // Installs whose events the server must still erase, one a line; also kept here, since Delete account wipes PlayerPrefs.
+        static string _eraseOwed;
+        static string EraseOwed
+        {
+            get { return _eraseOwed = PlayerPrefs.GetString(EraseKey, ""); }
+            set { _eraseOwed = value; if (value.Length > 0) PlayerPrefs.SetString(EraseKey, value); else PlayerPrefs.DeleteKey(EraseKey); PlayerPrefs.Save(); }
+        }
+
         static IEnumerator EraseOnServer()
         {
-            string id = PlayerPrefs.GetString(EraseKey, "");
-            if (id.Length != 64 || Application.isEditor) yield break;
-            using (var req = JsonPost(AccountUrl("erase"), "{\"clientUser\":\"" + id + "\"}"))
+            foreach (var id in EraseOwed.Split('\n'))
             {
-                yield return req.SendWebRequest();
-                if (req.responseCode != 200 && req.responseCode != 422) yield break;     // offline or busy: next launch
-                if (PlayerPrefs.GetString(EraseKey, "") == id) { PlayerPrefs.DeleteKey(EraseKey); PlayerPrefs.Save(); }
+                if (id.Length != 64 || Application.isEditor) continue;
+                using (var req = JsonPost(AccountUrl("erase"), "{\"clientUser\":\"" + id + "\"}"))
+                {
+                    yield return req.SendWebRequest();
+                    if (req.responseCode != 200 && req.responseCode != 422) yield break;     // offline or busy: next launch
+                    var left = new List<string>(EraseOwed.Split('\n'));
+                    left.Remove(id);
+                    EraseOwed = string.Join("\n", left);
+                }
             }
         }
 
@@ -285,7 +297,7 @@ namespace LastTide.Game
             if (s.State.level != _level) { if (_level >= 0) Send("Progress.levelUp"); _level = s.State.level; }
             if (s.State.location != _location) { if (_location != null) Send("Travel.arrived", ("Travel.from", _location)); _location = s.State.location; }
 
-            _frameSum += Time.unscaledDeltaTime; _frames++;
+            if (Time.unscaledDeltaTime < 1f) { _frameSum += Time.unscaledDeltaTime; _frames++; }   // a loading hitch or a break isn't the frame rate
             if ((_sampleIn -= Time.unscaledDeltaTime) <= 0)
             {
                 float fps = _frames / Mathf.Max(0.001f, _frameSum);
@@ -371,7 +383,8 @@ namespace LastTide.Game
         IEnumerator Post(int n)
         {
             _sending = true;
-            var body = "[" + string.Join(",", _queue.GetRange(0, n)) + "]";
+            var batch = _queue.GetRange(0, n);
+            var body = "[" + string.Join(",", batch) + "]";
             using (var req = new UnityWebRequest(Endpoint, "POST"))
             {
                 req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
@@ -382,7 +395,7 @@ namespace LastTide.Game
                 long code = req.responseCode;
                 // Stored, or refused for good (bad input would fail again): either way they leave the queue. A full
                 // server queue (503) or no connection keeps them for the next try.
-                if (code == 200 || code == 400 || code == 413 || code == 422) _queue.RemoveRange(0, Mathf.Min(n, _queue.Count));
+                if (code == 200 || code == 400 || code == 413 || code == 422) foreach (var sent in batch) _queue.Remove(sent);   // these very ones: the queue may have been trimmed or cleared meanwhile
                 if (code == 503) _sendIn = 10f;
             }
             _sending = false;
@@ -405,6 +418,7 @@ namespace LastTide.Game
                 _sessionId = Guid.NewGuid().ToString();   // back after a while: a new sitting
                 _sittingStart = Time.realtimeSinceStartup;
                 _faultsSeen.Clear();
+                _frameSum = 0; _frames = 0; _sampleIn = SampleEvery;   // the time away was counted as one long frame
                 Send("Session.started", ("Session.firstLaunch", "false"));
             }
         }

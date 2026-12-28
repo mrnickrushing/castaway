@@ -14,11 +14,11 @@ namespace LastTide.Game
         static readonly string[] Tips =
         {
             "Walk into a green ring and the work happens: chop, mine, gather.",
-            "Night brings raiders. Light a fire and build walls before dark.",
+            "The night is dark and the boars are bold: rest in your shelter to heal.",
             "Your backpack drops where you fall. Go back for it!",
             "Cook meat at the campfire: raw food barely fills you.",
             "Energy refills while you rest. Plan voyages to make it count.",
-            "Supply crates wash up after storms. Check the beach.",
+            "A bottle washes up on your beach every day. Have a look inside.",
             "Upgrade the workbench to unlock stronger tools and weapons.",
             "Listen to the radio: someone out there needs help.",
         };

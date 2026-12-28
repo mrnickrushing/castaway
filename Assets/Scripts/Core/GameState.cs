@@ -102,6 +102,7 @@ namespace LastTide.Core
         public LostBag lostBag;             // saves before lostBags kept a single bag: moved into lostBags on load
         public List<ItemCount> waiting = new List<ItemCount>(); // paid-for items that didn't fit: they drop in when there's room
         public int quest;                   // index into Quests.All
+        public int sceneStep;               // one more than the first guide step whose scene may still be owed (0: not noted yet)
         public int tutorial;                // the first-run tutorial's step (Hud.Tutorial; past the end = done)
         public int kills, deaths, days;
         public List<string> flags = new List<string>();
@@ -120,6 +121,7 @@ namespace LastTide.Core
         public float homeX, homeZ;          // where the castaway stood at home before leaving
         public List<string> grantedTx = new List<string>();               // App Store transactions already rewarded
         public List<PendingPurchase> pendingPurchases = new List<PendingPurchase>();
+        public List<PaidItem> paid = new List<PaidItem>();                // doubloon packs and passes paid for on this island
         public List<Slot> gear = new List<Slot>();          // head, body, legs, feet
         public List<PieceState> pieces = new List<PieceState>();
         public int levelsClaimed;           // level-up rewards taken
@@ -131,6 +133,9 @@ namespace LastTide.Core
         public string pet;                  // companion at heel
         public double savedAt;              // real time (unix seconds) of the last save, for the iCloud copy
         public bool noReminders;            // the player turned reminder notifications off (settings)
+        public int piecesBest;              // the most building pieces that ever stood at once
+        public int settleDay;               // the local day events were last looked over
+        public string postMat;              // the island material this trading post rotation offers
         public int bottleDay = -1;          // the last local day the beach's bottle was opened (Session.Tides)
 
         public static GameState New()
@@ -157,6 +162,8 @@ namespace LastTide.Core
             if (offers == null) offers = new List<ItemCount>();
             if (grantedTx == null) grantedTx = new List<string>();
             if (pendingPurchases == null) pendingPurchases = new List<PendingPurchase>();
+            if (paid == null) paid = new List<PaidItem>();
+            foreach (var m in pendingPurchases) if (m.known == null) m.known = new List<string>();
             if (gear == null) gear = new List<Slot>();
             while (gear.Count < 4) gear.Add(new Slot());
             if (pieces == null) pieces = new List<PieceState>();
@@ -185,6 +192,9 @@ namespace LastTide.Core
             foreach (var b in lostBags) foreach (var s in b.slots) if (!s.Empty && Content.Item(s.id) == null) s.Clear();
             lostBags.RemoveAll(b => !b.slots.Exists(s => !s.Empty));
             foreach (var b in builds) if (b.delivered == null) b.delivered = new List<ItemCount>();
+            // A cloud save from a newer version can hold recipes and pieces this one doesn't know.
+            jobs.RemoveAll(j => j == null || j.recipe == null || !Content.Recipes.ContainsKey(j.recipe));
+            pieces.RemoveAll(p => p.id == null || !Content.Pieces.ContainsKey(p.id));
             if (equipped >= backpack.Count) equipped = -1;
         }
     }

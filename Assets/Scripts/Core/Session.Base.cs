@@ -96,18 +96,21 @@ namespace LastTide.Core
             string heldId = held >= 0 && held < State.backpack.Count && !State.backpack[held].Empty ? State.backpack[held].id : null;
             var bag = State.backpack.Skip(Content.PocketSlots).ToList();
             var items = bag.Where(s => !s.Empty).Select(s => new Slot { id = s.id, n = s.n, wear = s.wear }).ToList();
+            int heldAt = held >= Content.PocketSlots && heldId != null ? bag.Take(held - Content.PocketSlots).Count(s => !s.Empty) : -1;
+            var heldItem = heldAt >= 0 ? items[heldAt] : null;   // the very one: another of its kind may be worn, or in a pocket
+            Slot heldIn = null;
             foreach (var s in bag) s.Clear();
             int Rank(Slot s) { var d = Content.Item(s.id); return d == null ? 9 : d.Gear != GearSlot.None ? 0 : d.Kind == ItemKind.Weapon ? 1 : d.Kind == ItemKind.Tool ? 2 : d.Kind == ItemKind.Medical ? 3 : d.Kind == ItemKind.Food || d.Kind == ItemKind.Drink ? 4 : 5; }
             foreach (var s in items.OrderBy(Rank).ThenBy(s => s.id).ThenByDescending(s => s.n))
             {
                 var stack = Content.Item(s.id)?.Stack ?? 20;
                 var into = bag.FirstOrDefault(b => !b.Empty && b.id == s.id && b.n < stack && stack > 1);
-                if (into != null) { int k = Math.Min(s.n, stack - into.n); into.n += k; s.n -= k; }
-                if (s.n > 0) { var e = bag.First(b => b.Empty); e.id = s.id; e.n = s.n; e.wear = s.wear; }
+                if (into != null) { int k = Math.Min(s.n, stack - into.n); into.n += k; s.n -= k; if (s == heldItem) heldIn = into; }
+                if (s.n > 0) { var e = bag.First(b => b.Empty); e.id = s.id; e.n = s.n; e.wear = s.wear; if (s == heldItem) heldIn = e; }
             }
             if (held < 0 || held >= Content.PocketSlots)   // pockets don't move
             {
-                State.equipped = heldId == null ? -1 : State.backpack.FindIndex(b => !b.Empty && b.id == heldId);
+                State.equipped = heldIn == null ? -1 : State.backpack.IndexOf(heldIn);
                 if (State.equipped < 0) AutoEquip();
             }
             Changed?.Invoke();
@@ -274,7 +277,7 @@ namespace LastTide.Core
         }
 
         /// <summary>Time multiplier at a station (an upgraded campfire cooks twice as fast).</summary>
-        float StationSpeed(string station) { return station == "campfire" && Level("campfire") >= 2 ? 2f : 1f; }
+        public float StationSpeed(string station) { return station == "campfire" && Level("campfire") >= 2 ? 2f : 1f; }
 
         public string CraftBlocked(string recipe, int qty)
         {
@@ -290,7 +293,9 @@ namespace LastTide.Core
             int lv = Level(r.Station);
             if (lv == 0) return r.Station == "furnace" ? "Build a furnace first" : "Build the " + Content.Builds[r.Station].Name.ToLower() + " first";
             if (lv < r.MinLevel) return "Needs " + StationName(r.Station) + " level " + r.MinLevel;
-            if (Job(r.Station) != null) return r.Station == "hand" ? "Your hands are busy: wait for this one" : "The " + StationName(r.Station).ToLower() + " is busy";
+            var job = Job(r.Station);
+            if (job != null && job.doneAt <= Now) return Content.NameOf(Content.Recipes[job.recipe].Output) + " ready: make room in your backpack";
+            if (job != null) return r.Station == "hand" ? "Your hands are busy: wait for this one" : "The " + StationName(r.Station).ToLower() + " is busy";
             return Short(r.Inputs, qty);
         }
 
@@ -373,7 +378,8 @@ namespace LastTide.Core
             var p = new PieceState { id = id, i = i, j = j, rot = d.Kind == PieceKind.Edge ? rot & 1 : rot & 3 };
             for (int k = 0; k < d.Slots; k++) p.slots.Add(new Slot());
             State.pieces.Add(p);
-            AddXp(3);
+            // Experience for a camp that grows, not for putting the same torch up and down.
+            if (State.pieces.Count > State.piecesBest) { State.piecesBest = State.pieces.Count; AddXp(3); }
             SetFlag("built_piece");
             Changed?.Invoke();
             CheckQuests();
@@ -401,7 +407,8 @@ namespace LastTide.Core
 
         public bool Ultra { get { return Owns("lasttide.ultra"); } }
 
-        public bool Completed(int questIndex) { return questIndex < State.quest; }
+        /// <summary>The last step ("the islands are yours") has nothing left to do: its reward is due on reaching it.</summary>
+        public bool Completed(int questIndex) { return questIndex < State.quest || (questIndex == State.quest && questIndex == Quests.All.Count - 1); }
         public bool Claimed(Quest q) { return Flag("claim_" + q.Id); }
         public bool ClaimedUltra(Quest q) { return Flag("claimu_" + q.Id); }
 
@@ -411,7 +418,7 @@ namespace LastTide.Core
             get
             {
                 int n = 0;
-                for (int i = 0; i < State.quest && i < Quests.All.Count; i++)
+                for (int i = 0; i < Quests.All.Count && Completed(i); i++)
                 {
                     var q = Quests.All[i];
                     if (!Claimed(q)) n++;
@@ -444,7 +451,7 @@ namespace LastTide.Core
         public int ClaimAll()
         {
             int n = 0;
-            for (int i = 0; i < State.quest && i < Quests.All.Count; i++) if (Claim(i)) n++;
+            for (int i = 0; i < Quests.All.Count && Completed(i); i++) if (Claim(i)) n++;
             return n;
         }
     }

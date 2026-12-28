@@ -73,13 +73,27 @@ namespace LastTide.Game
             return _grad = Sprite.Create(t, new Rect(0, 0, 4, 64), new Vector2(0.5f, 0.5f));
         }
 
+        /// <summary>Scenes that send the castaway after something: told once it has been done already (the boar killed before
+        /// its tracks were found, the dog at heel before his bark was heard) they would make no sense.</summary>
+        static bool Overtaken(string step) { return step == "hunt" || step == "map" || step == "dog" || step == "redjack" || (step == "powder" && G.Session.Flag("redjack_dead")); }
+
         /// <summary>Plays the scene that opens the current guide step, once.</summary>
         void CheckStory()
         {
-            if (_scene != null || LoadingScreen.Active || Cinema.Playing || _passOut > 0) return;
+            // Not on top of a call on the radio, nor underneath a card or a question.
+            if (_scene != null || LoadingScreen.Active || Cinema.Playing || _passOut > 0 || _radioOpen || _plan != null || _trip != null || RewardShowing || _confirm != null || _nameDlg != null) return;
             var s = G.Session;
-            var sc = Story.SceneFor(s.CurrentQuest.Id);
-            if (sc == null || s.Flag("scene_" + sc.Id)) return;
+            // Finishing one step can complete the next ones too (their things already gathered): each step's scene still plays.
+            int step = s.State.sceneStep > 0 ? s.State.sceneStep - 1 : s.State.quest;
+            SceneDef sc = null;
+            for (; step <= s.State.quest && step < Quests.All.Count; step++)
+            {
+                sc = Story.SceneFor(Quests.All[step].Id);
+                if (sc != null && !s.Flag("scene_" + sc.Id) && !(step < s.State.quest && Overtaken(Quests.All[step].Id))) break;   // stays owed until it has been seen, also over a relaunch
+                sc = null;
+            }
+            s.State.sceneStep = step + 1;
+            if (sc == null) return;
             // The chapter's movie first (once), then the scene's words.
             if (sc.Movie != null && !s.Flag("movie_" + sc.Movie) && Cinema.Has(sc.Movie))
             {

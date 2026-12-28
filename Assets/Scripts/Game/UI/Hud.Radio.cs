@@ -69,7 +69,7 @@ namespace LastTide.Game
             }
             _chat = UIKit.Rect("Chat", right).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -270), new Vector2(620, 600));
 
-            var close = UIKit.Button("Close", _radio, "X", new Color(0, 0, 0, 0), () => { _radioOpen = false; _dirty = true; }, 72);
+            var close = UIKit.Button("Close", _radio, "X", new Color(0, 0, 0, 0), CloseRadio, 72);
             ((RectTransform)close.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-60, -30), new Vector2(110, 110));
             _radio.gameObject.SetActive(false);
         }
@@ -91,6 +91,15 @@ namespace LastTide.Game
                 }
             tex.SetPixels32(px); tex.Apply();
             return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
+        }
+
+        public bool RadioOpen { get { return _radioOpen; } }
+
+        /// <summary>Closed while standing at it: it stays closed until the castaway walks away, and the BAG opens meanwhile.</summary>
+        void CloseRadio()
+        {
+            _radioOpen = false; _dirty = true;
+            if (_station == "radio") { _station = null; _dismissed = "radio"; }
         }
 
         public void OpenRadio()
@@ -175,7 +184,7 @@ namespace LastTide.Game
                 y = Line(y + 10, "NEW RESCUE", "Bring " + need + " to " + s.Npc + " at " + World.Location(s.Location).Name + ".", UIKit.Amber);
                 var b = UIKit.Button("Show", _chat, "SHOW ON MAP", new Color(0.15f, 0.55f, 0.55f), () =>
                 {
-                    _radioOpen = false; _dirty = true;
+                    CloseRadio();
                     if (!MapOpen) OpenMap();
                     Select(World.Location(s.Location));
                 }, 32);
@@ -235,7 +244,7 @@ namespace LastTide.Game
             if (_say == null)
             {
                 var bg = UIKit.Img("Say", _root, UIKit.Round, UIKit.Ink);
-                bg.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(1300, 150));
+                bg.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 190), new Vector2(1300, 150));   // above the row of buttons
                 _say = UIKit.Label("Text", bg.transform, "", 34, Color.white, TextAnchor.MiddleCenter, false);
                 _say.supportRichText = true;
                 _say.rectTransform.Fill(24);
@@ -248,6 +257,9 @@ namespace LastTide.Game
         void UpdateSay()
         {
             if (_say == null || _sayT <= 0) return;
+            bool scene = StoryPlaying || Cinema.Playing;   // spoken after the scene, not over it
+            _say.transform.parent.gameObject.SetActive(!scene);
+            if (scene) return;
             _sayT -= UnityEngine.Time.unscaledDeltaTime;
             if (_sayT <= 0) _say.transform.parent.gameObject.SetActive(false);
         }

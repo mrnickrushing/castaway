@@ -43,10 +43,32 @@ namespace LastTide.Core
 
         // ------------------------------------------------------------------ energy
 
+        /// <summary>
+        /// The phone's clock went back (it was ahead, or someone tried their luck): times saved under the later clock would
+        /// stand still until it caught up, days at sea or without energy. Journeys keep what was left of them, the rest
+        /// counts from now. Daily limits used up "tomorrow" stay used today, but no longer.
+        /// </summary>
+        void RepairClock(double now)
+        {
+            if (State.energyStamp > now) State.energyStamp = now;
+            var t = State.travel;
+            if (t != null && t.leftAt > now) { t.arriveAt -= t.leftAt - now; t.leftAt = now; }
+            if (State.offerStart > now) State.offerStart = now;
+            foreach (var v in State.visits) if (v.leftAt > now) v.leftAt = now;
+            foreach (var m in State.pendingPurchases) if (m.startedAt > now) m.startedAt = now;
+            int today = Today;
+            if (State.bottleDay > today + 1) State.bottleDay = today;
+            if (State.takesDay > today + 1) State.takesDay = today;
+            if (State.adDay > today + 1) State.adDay = today;
+            // A season not yet begun: back to the real one, whose premium pass counts again (a day's grace for time zones).
+            if (State.seasonNo > SeasonNumber && Season.EpochDay + (State.seasonNo - 1) * Season.Days > today + 1) State.seasonNo = SeasonNumber;
+        }
+
         /// <summary>Tops energy up for the real time that has passed (also while the game was closed).</summary>
         public void UpdateEnergy()
         {
             double now = RealNow();
+            RepairClock(now);
             if (State.energyStamp <= 0) State.energyStamp = now;
             if (State.energy >= World.EnergyMax) { State.energy = World.EnergyMax; State.energyStamp = now; return; }
             double gained = Math.Floor((now - State.energyStamp) / World.EnergyEvery);
@@ -116,9 +138,10 @@ namespace LastTide.Core
         {
             if (!Arrived) return null;
             var from = State.location;
+            double left = State.travel.leftAt;
             var to = World.Location(State.travel.to);
             State.travel = null;
-            Leave(from);
+            Leave(from, left);
             State.location = to.Id;
             if (to.Home) TripEnd();
             else
@@ -138,11 +161,12 @@ namespace LastTide.Core
             return to;
         }
 
-        void Leave(string id)
+        /// <summary>Its loot grows back from when the castaway set off, not from when they got round to stepping ashore elsewhere.</summary>
+        void Leave(string id, double at)
         {
             var v = State.visits.FirstOrDefault(x => x.id == id);
             if (v == null) State.visits.Add(v = new VisitState { id = id });
-            v.leftAt = RealNow();
+            v.leftAt = Math.Min(at, RealNow());
         }
 
         /// <summary>Harvest keys of a location's things start with this (home keys have none).</summary>
@@ -184,7 +208,7 @@ namespace LastTide.Core
             if (!Heard(s) || Rescued(s) || !CanRescue(s)) return false;
             foreach (var c in s.Need) Inventory.Remove(State.backpack, c.id, c.n);
             foreach (var r in s.Reward) GiveOrHold(r.id, r.n);
-            State.coins += s.RewardCoins;
+            Give("doubloon", s.RewardCoins);
             if (s.Unlocks != null) SetFlag("recipe_" + s.Unlocks);
             SetFlag("done_" + s.Id);
             AddXp(s.RewardXp);
@@ -209,7 +233,7 @@ namespace LastTide.Core
             get
             {
                 double now = RealNow();
-                if (State.offerStart <= 0 || now - State.offerStart > OfferHours * 3600) { State.offerStart = now; State.offers.Clear(); }
+                if (State.offerStart <= 0 || now - State.offerStart > OfferHours * 3600) { State.offerStart = now; State.offers.Clear(); State.postMat = null; }
                 return OfferHours * 3600 - (now - State.offerStart);
             }
         }
@@ -218,6 +242,7 @@ namespace LastTide.Core
         {
             if (Bought(o) >= o.Limit) return "Sold out";
             if (State.coins < o.Price) return "Not enough doubloons";
+            if (o.Energy > 0 && State.energy >= World.EnergyMax) return "Your energy is full: this would be wasted";
             if (!Fits(o.Items)) return "Make room in your backpack";
             return null;
         }

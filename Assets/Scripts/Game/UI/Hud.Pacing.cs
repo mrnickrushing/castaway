@@ -99,7 +99,7 @@ namespace LastTide.Game
             bool now = _returning || G.Session.Settled && QuestPast("cook");
             int v = now ? 1 : 0;
             if (v == _settled) return;
-            if (_settled == 0 && now) Toast("Camp is settled: the season pass and the trading post are open (top right)");
+            if (_settled == 0 && now) Toast("New at the top right: the season and the trading post");
             _settled = v;
             foreach (var g in _later) if (g != null) g.SetActive(now);
         }

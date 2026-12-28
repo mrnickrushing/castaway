@@ -19,6 +19,8 @@ namespace LastTide.Game
         void Restore(Action<int> done);
         /// <summary>The account's one-time transactions, for <see cref="Session.ReconcilePurchases"/> (null if unavailable).</summary>
         void Receipts(Action<List<StoreReceipt>> done);
+        /// <summary>Ids on the store's list of this product's payments as last heard, or null if it hasn't been.</summary>
+        IEnumerable<string> Known(string productId);
         /// <summary>Ties purchases to a signed-in account (Sign in with Apple user id), or null to go anonymous.</summary>
         void Identify(string appUserId);
     }
@@ -57,34 +59,52 @@ namespace LastTide.Game
             return def != null ? def.FallbackPrice : "?";
         }
 
+        static float _openUntil; static bool _unanswered;
+
         /// <summary>
         /// Buys a product and grants it through the simulation (idempotent per transaction). A pending
         /// marker is saved first, so a purchase charged while the app dies is delivered by <see cref="Reconcile"/>.
         /// </summary>
         public static void Buy(string productId, Action<bool, string> done = null)
         {
-            G.Session.BeginPurchase(productId);
+            // One at a time: RevenueCat keeps a single callback, so a second tap would take over the first purchase's answer.
+            if (Time.realtimeSinceStartup < _openUntil) { if (done != null) done(false, "The store is still answering. Try again in a moment."); return; }
+            var refused = G.Session.BuyRefused(productId);
+            if (refused != null) { if (done != null) done(false, refused); return; }
+            // Offline nothing can be charged, and a marker left behind could later take a purchase made on another device for this one.
+            if (Application.internetReachability == NetworkReachability.NotReachable) { if (done != null) done(false, "No internet connection. Connect and try again."); return; }
+            var marker = G.Session.BeginPurchase(productId, Current.Known(productId));
             if (!GameRoot.Instance.SaveSurely())
             {
                 // Without the marker on disk, a charge followed by a crash could never be delivered: don't open checkout.
-                // (The marker stays in memory: an earlier attempt at this product may still be waiting on it.)
+                G.Session.State.pendingPurchases.Remove(marker);
                 Telemetry.Record("Purchase.failed", ("Purchase.product", productId), ("Purchase.reason", "save"));
                 if (done != null) done(false, "Couldn't save just now, so nothing was bought. Free some space on your phone and try again.");
                 return;
             }
             Telemetry.Record("Purchase.started", ("Purchase.product", productId));
+            _openUntil = Time.realtimeSinceStartup + 120; // shortcut: an answer that never comes frees the shop after two minutes
+            bool late = _unanswered; // an earlier purchase was never answered, so this answer may be that one's
+            _unanswered = true;
             Current.Purchase(productId, (outcome, txOrMessage) =>
             {
+                _openUntil = 0;
+                _unanswered = late;
                 bool ok = false; string msg = null;
                 switch (outcome)
                 {
+                    case PurchaseOutcome.Paid when late: // for this try or the earlier one: the store's list says which
+                        msg = "Thank you! Your purchase is on its way.";
+                        Reconcile();
+                        break;
                     case PurchaseOutcome.Paid:
-                        ok = G.Session.GrantPurchase(productId, txOrMessage);
+                        ok = G.Session.GrantPurchase(productId, txOrMessage, marker);
                         if (!ok) msg = "Already delivered.";
                         Telemetry.Record("Purchase.completed", ("Purchase.product", productId), ("Purchase.delivered", ok ? "true" : "false"));
+                        Reconcile(); // an earlier try at it may have been charged too
                         break;
                     case PurchaseOutcome.Cancelled:
-                        G.Session.EndPurchase(productId);
+                        if (!late) G.Session.State.pendingPurchases.Remove(marker); // else it stays and the store's list decides
                         msg = txOrMessage;
                         Telemetry.Record("Purchase.cancelled", ("Purchase.product", productId));
                         break;
@@ -138,6 +158,7 @@ namespace LastTide.Game
         }
 
         public void Restore(Action<int> done) { done(0); }
+        public IEnumerable<string> Known(string productId) { return null; }
         public void Receipts(Action<List<StoreReceipt>> done) { done(new List<StoreReceipt>()); }
         public void Identify(string appUserId) { }
     }
@@ -186,22 +207,21 @@ namespace LastTide.Game
             public override void CustomerInfoReceived(Purchases.CustomerInfo info)
             {
                 if (Switching) return;      // mid-switch it may still be the outgoing account's; the switch delivers
-                // A purchase still being answered is delivered by its own callback: the receipt here can carry a different
-                // id for the same transaction, and granting it twice would be a double delivery.
-                var r = ToReceipts(info);
-                if (r != null) r.RemoveAll(x => InFlight.Contains(x.ProductId));
-                if (G.Session != null && G.Session.HasPendingPurchases) LastTide.Game.Store.Deliver(r);
+                // A purchase still being answered can be delivered here first: its marker is settled then, and the
+                // buyer's answer doesn't give it again (Session.GrantPurchase).
+                if (G.Session != null && G.Session.HasPendingPurchases) LastTide.Game.Store.Deliver(ToReceipts(info));
             }
         }
 
         static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        /// <summary>Products whose purchase call hasn't answered yet.</summary>
-        static readonly HashSet<string> InFlight = new HashSet<string>();
+
+        static List<StoreReceipt> _list;   // as last heard, for the account signed in now
+        public IEnumerable<string> Known(string productId) { return _list == null || Switching ? null : _list.Where(r => r.ProductId == productId).Select(r => r.TransactionId).ToList(); }
 
         static List<StoreReceipt> ToReceipts(Purchases.CustomerInfo info)
         {
             if (info == null || info.NonSubscriptionTransactions == null) return null;
-            return info.NonSubscriptionTransactions.Where(t => t != null)
+            return _list = info.NonSubscriptionTransactions.Where(t => t != null)
                 .Select(t => new StoreReceipt(t.ProductIdentifier, t.TransactionIdentifier, (t.PurchaseDate - Epoch).TotalSeconds)).ToList();
         }
 
@@ -222,12 +242,23 @@ namespace LastTide.Game
             return s;
         }
 
+        int _priceTries;
+
+        /// <summary>Asked again until the shop has its prices: offline at launch, or (Android) the SDK's own first question
+        /// about subscriptions answered in place of ours, with nothing in it.</summary>
+        System.Collections.IEnumerator PricesLater()
+        {
+            yield return new WaitForSecondsRealtime(Mathf.Min(300, 3 << Mathf.Min(_priceTries++, 7)));
+            LoadPrices();
+        }
+
         void LoadPrices()
         {
             var ids = Catalog.Products.Select(p => p.Id).ToArray();
             _purchases.GetProducts(ids, (products, error) =>
             {
-                if (error != null) { Debug.LogWarning("[RevenueCat] " + error.Message); return; }
+                if (error != null) Debug.LogWarning("[RevenueCat] " + error.Message);
+                if (error != null || products == null || products.Count == 0) { _purchases.StartCoroutine(PricesLater()); return; }
                 foreach (var p in products) _prices[p.Identifier] = p.PriceString;
                 Ready = true;
             }, "inapp");
@@ -238,20 +269,18 @@ namespace LastTide.Game
         public void Purchase(string productId, Action<PurchaseOutcome, string> done)
         {
             if (!_booted) { done(PurchaseOutcome.Cancelled, "The store is still loading. Try again in a moment."); return; }
-            InFlight.Add(productId);
             _purchases.PurchaseProduct(productId, result =>
             {
-                InFlight.Remove(productId);
                 if (result.UserCancelled) { done(PurchaseOutcome.Cancelled, "Purchase cancelled."); return; }
                 if (result.Error != null) { done(PurchaseOutcome.Failed, result.Error.Message); return; }
                 var tx = result.StoreTransaction;
-                string id = tx != null ? tx.TransactionIdentifier : null;
-                if (string.IsNullOrEmpty(id)) // fall back to the account's newest transaction for this product
-                {
-                    var r = ToReceipts(result.CustomerInfo);
-                    if (r != null) id = r.Where(x => x.ProductId == productId && (G.Session == null || !G.Session.AlreadyGranted(x.TransactionId)))
-                        .OrderByDescending(x => x.PurchasedAt).Select(x => x.TransactionId).FirstOrDefault();
-                }
+                // The answer to an earlier purchase, given up on after two minutes: its own marker delivers that one.
+                if (tx != null && !string.IsNullOrEmpty(tx.ProductIdentifier) && tx.ProductIdentifier != productId) { done(PurchaseOutcome.Failed, "The store is still answering. Your purchase will arrive in a moment."); return; }
+                // The id RevenueCat's own list uses, so the list never looks like a second payment; the store's id only if the
+                // list that came along doesn't have this purchase yet.
+                var r = ToReceipts(result.CustomerInfo);
+                string id = r != null ? r.Where(x => x.ProductId == productId).OrderByDescending(x => x.PurchasedAt).Select(x => x.TransactionId).FirstOrDefault() : null;
+                if (tx != null && (string.IsNullOrEmpty(id) || G.Session == null || G.Session.AlreadyGranted(id))) id = tx.TransactionIdentifier;
                 done(PurchaseOutcome.Paid, id);
             }, "inapp");
         }
@@ -281,6 +310,7 @@ namespace LastTide.Game
             _tide++;
             if (_switching) return;
             _switching = Switching = true;
+            _list = null;
             Action after = () => { _switching = Switching = false; if (_wanted != appUserId) Identify(_wanted); };
             if (!string.IsNullOrEmpty(appUserId))
                 _purchases.LogIn(appUserId, (info, created, error) =>
@@ -289,8 +319,8 @@ namespace LastTide.Game
                     after();
                     if (error != null) { Debug.LogWarning("[RevenueCat] log in: " + error.Message); return; }
                     if (stale || G.Session == null) return;
+                    LastTide.Game.Store.Deliver(ToReceipts(info)); // first: a Starter Pack still owed comes with its contents
                     G.Session.RestoreNonConsumables(info.AllPurchasedProductIdentifiers); // one-time items follow the account
-                    LastTide.Game.Store.Deliver(ToReceipts(info));
                 });
             else if (_purchases.IsAnonymous()) { after(); if (!Switching) LastTide.Game.Store.Reconcile(); }   // nobody to log out (RevenueCat calls that an error)
             else
@@ -312,6 +342,7 @@ namespace LastTide.Game
             {
                 if (error != null) { done(-1); return; }
                 if (tide != _tide || Switching || G.Session == null) { done(-1); return; }   // signed out, switched or deleted meanwhile
+                LastTide.Game.Store.Deliver(ToReceipts(info)); // what is still owed comes whole, before ownership is restored
                 done(G.Session.RestoreNonConsumables(info.AllPurchasedProductIdentifiers));
             });
         }
