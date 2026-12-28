@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace LastTide.Game
 {
@@ -40,6 +41,25 @@ namespace LastTide.Game
             When(B("Coins"), () => QuestPast("cook") || G.Session.State.coins > 0);
         }
 
+        CanvasGroup _place; Text _placeName;
+
+        /// <summary>The island's name across the arrival shot, gone as the view settles on the castaway.</summary>
+        void PlaceName(float shown)
+        {
+            if (shown <= 0 || LoadingScreen.Active) { if (_place != null) _place.alpha = 0; return; }
+            if (_place == null)
+            {
+                var r = UIKit.Rect("Place name", _root).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 90), new Vector2(1500, 170));
+                _place = r.gameObject.AddComponent<CanvasGroup>(); _place.blocksRaycasts = false; _place.alpha = 0;
+                _placeName = UIKit.Outlined(UIKit.Label("Name", r, "", 104, new Color(1f, 0.95f, 0.84f), TextAnchor.MiddleCenter), 3f);
+                _placeName.rectTransform.Fill();
+                var line = UIKit.Img("Line", r, null, UIKit.Amber);
+                line.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(320, 5));
+            }
+            _placeName.text = G.Session.Here.Name.ToUpper();
+            _place.alpha = Mathf.MoveTowards(_place.alpha, Mathf.Clamp01(shown * 3f - 1.6f), Time.unscaledDeltaTime * 2.5f);
+        }
+
         void UpdateButtons()
         {
             if ((_whenT -= Time.unscaledDeltaTime) > 0) return;
@@ -65,7 +85,8 @@ namespace LastTide.Game
         {
             UpdateButtons();
             // The opening view has the screen to itself.
-            bool opening = CameraRig.Instance != null && CameraRig.Instance.Opening_;
+            bool opening = CameraRig.Instance != null && CameraRig.Instance.OnVista;
+            PlaceName(opening ? CameraRig.Instance.VistaShown : 0);
             _stickBase.localScale = opening ? Vector3.zero : Vector3.one;
             _field.alpha = opening ? 0 : Mathf.MoveTowards(_field.alpha, 1, Time.unscaledDeltaTime * 2);
             bool now = G.Session.Settled && QuestPast("cook");

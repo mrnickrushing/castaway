@@ -313,6 +313,45 @@ namespace LastTide.Game
                     Put(id, Island.Ground(p), w); Take(p, 1.2f); break;
                 }
 
+            // What this island is about, in view from the raft: things lying either side of the way inland.
+            string[] pieces; float[] widths;
+            switch (loc.Biome)
+            {
+                case Biome.Grove: pieces = new[] { "bananas_c", "calathea_orbifolia_01_a", "fern_02_a", "anthurium_botany_01_a", "tree_stump_01" }; widths = new[] { 0.8f, 1.8f, 2.2f, 1.7f, 1.3f }; break;
+                case Biome.Shore: pieces = new[] { "dead_tree_trunk", "dry_branches_medium_01_a", "planks", "dry_branches_medium_01_b", "wooden_crate_02" }; widths = new[] { 5f, 2.4f, 2.6f, 2.2f, 1.1f }; break;
+                case Biome.Ridge: pieces = new[] { "boulder_01", "rock_07", "coast_rocks_05", "rock_moss_set_01_a", "dry_branches_medium_01_c" }; widths = new[] { 3.4f, 2.6f, 3.2f, 1.8f, 2f }; break;
+                case Biome.Pier: pieces = new[] { "rowboat", "fishnet", "wooden_crate_01", "wooden_bucket_01", "wooden_barrels_01_d" }; widths = new[] { 4f, 2.4f, 1.1f, 0.6f, 1.2f }; break;
+                case Biome.Lighthouse: pieces = new[] { "coast_rocks_05", "rowboat", "wooden_crate_01", "ropecoil", "rock_07" }; widths = new[] { 3.4f, 4f, 1.1f, 0.9f, 2.4f }; break;
+                case Biome.Cave: pieces = new[] { "wine_barrel_01", "rock_07", "ceramic_pot", "cannon_01", "wooden_crate_02" }; widths = new[] { 1.1f, 2.8f, 0.7f, 2.6f, 1.1f }; break;
+                default: pieces = new[] { "cannon_01", "palisade_log", "wine_barrel_01", "wooden_crate_01", "sack" }; widths = new[] { 2.6f, 3.4f, 1.1f, 1.1f, 0.9f }; break;
+            }
+            for (int i = 0; i < 16; i++)
+                for (int t = 0; t < 14; t++)
+                {
+                    float w = widths[i % widths.Length] * (0.85f + rn() * 0.3f);
+                    var p = Island.Start + new Vector3((i % 2 == 0 ? 1 : -1) * (3f + rn() * 11f), 0, rn() * 19f - 1f);
+                    if (Island.Height(p.x, p.z) < 0.3f || !Free(p, w * 0.5f + 0.5f)) continue;
+                    if (Put(pieces[i % pieces.Length], Island.Ground(p), w) && w > 1f) Obstacles.Add(Island.Ground(p), w * 0.3f);
+                    Take(p, w * 0.5f); break;
+                }
+            // Greenery creeping out over the sand, and a few palms leaning over the landing.
+            for (int i = 0; i < 26; i++)
+                for (int t = 0; t < 10; t++)
+                {
+                    var p = Island.Start + new Vector3(rn() * 32f - 16f, 0, 4f + rn() * 16f);
+                    if (Island.Height(p.x, p.z) < 0.6f || Mathf.Abs(p.x - Island.Start.x) < 1.6f || !Free(p, 0.9f)) continue;
+                    if (i < 5 && ModelRegistry.Has("Trees", "palm"))
+                    {
+                        if (Mathf.Abs(p.x - Island.Start.x) < 6f || !Free(p, 2.4f)) continue;
+                        var palm = ModelRegistry.Spawn("Trees", "palm", holder);
+                        palm.transform.position = Island.Ground(p) + Vector3.down * 0.1f;
+                        palm.transform.rotation = Quaternion.Euler(0, rn() * 360, 0) * palm.transform.rotation;
+                        palm.transform.localScale *= 0.65f + rn() * 0.35f;
+                        Obstacles.Add(Island.Ground(p), 0.45f); Take(p, 2f); break;
+                    }
+                    Put(ScanPlants[(int)(rn() * ScanPlants.Length) % ScanPlants.Length], Island.Ground(p), 0.8f + rn() * 0.9f, 0f); Take(p, 0.7f); break;
+                }
+
             // Rocks standing in the shallows: find the waterline along spokes from the centre.
             int spokes = 22;
             for (int i = 0; i < spokes; i++)

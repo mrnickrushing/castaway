@@ -64,6 +64,25 @@ namespace LastTide.Game
             RaftAt = new Vector3(-4, 0, rz + 0.5f);
         }
 
+        /// <summary>What colour the grass grows here, against Wreck Cove's fresh green; alpha is how dry it is.</summary>
+        public static Color GrassHue
+        {
+            get
+            {
+                switch (Biome)
+                {
+                    case Biome.Grove: return new Color(0.8f, 0.94f, 0.8f, 0.25f);        // deep, wet jungle
+                    case Biome.Shore: return new Color(1.3f, 1.12f, 0.68f, 0.75f);         // dune straw
+                    case Biome.Ridge: return new Color(1.02f, 1.04f, 0.8f, 0.55f);         // thin and grey-green over limestone
+                    case Biome.Pier: return new Color(1.18f, 1.14f, 0.62f, 0.4f);         // sunny salt meadow
+                    case Biome.Lighthouse: return new Color(0.92f, 1.08f, 0.92f, 0.35f);    // cool northern turf
+                    case Biome.Cave: return new Color(0.72f, 0.86f, 0.78f, 0.35f);          // dark and mossy
+                    case Biome.PirateCamp: return new Color(1.35f, 1.0f, 0.55f, 0.8f);    // trampled and scorched
+                    default: return new Color(1, 1, 1, 0);
+                }
+            }
+        }
+
         /// <summary>The lighthouse, cave mouth or pirate camp on a location island.</summary>
         public static Vector3 Landmark
         {

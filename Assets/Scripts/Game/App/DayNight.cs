@@ -43,7 +43,7 @@ namespace LastTide.Game
         {
             switch (location)
             {
-                case "grove": return new Look(0.24f, 18, 2, -6, new Color(0.96f, 1.02f, 0.93f), new Color(0.6f, 0.82f, 0.74f));     // lush green
+                case "grove": return new Look(0.24f, 8, 2, -6, new Color(0.96f, 1.02f, 0.93f), new Color(0.6f, 0.82f, 0.74f));     // lush green
                 case "shore": return new Look(0.3f, 12, -2, 0, new Color(1f, 1f, 0.98f), new Color(0.7f, 0.84f, 0.9f));             // wide and bright
                 case "ridge": return new Look(0.26f, -4, -4, 0, new Color(1f, 1f, 1.02f), new Color(0.82f, 0.86f, 0.9f));          // pale limestone glare
                 case "pier": return new Look(0.24f, 12, -6, 0, new Color(0.97f, 1f, 1.03f), new Color(0.62f, 0.78f, 0.88f));        // fresh sea air
