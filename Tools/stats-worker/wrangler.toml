@@ -10,3 +10,9 @@ crons = ["17 4 * * *"]   # daily: drop events older than a year
 binding = "DB"
 database_name = "lasttide-stats"
 database_id = "12740ff0-f508-4e0d-b522-e28af0fa1da9"
+
+# Posts from one address: 30 a minute.
+[[ratelimits]]
+name = "GATE"
+namespace_id = "2703"
+simple = { limit = 30, period = 60 }
